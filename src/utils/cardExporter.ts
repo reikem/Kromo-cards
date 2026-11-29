@@ -231,6 +231,87 @@ function drawCardShapePath(
   ctx.closePath();
 }
 
+function getCardTextFillStyle(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  card: Photocard,
+  fallbackColor: string
+): string | CanvasGradient {
+  const finish = card.textFinish || 'solid';
+  if (finish === 'oro') {
+    const g = ctx.createLinearGradient(x1, y1, x2, y2);
+    g.addColorStop(0, '#B47812');
+    g.addColorStop(0.28, '#FDE68A');
+    g.addColorStop(0.5, '#FFF7D6');
+    g.addColorStop(0.75, '#EAB308');
+    g.addColorStop(1, '#A16207');
+    return g;
+  }
+  if (finish === 'plata') {
+    const g = ctx.createLinearGradient(x1, y1, x2, y2);
+    g.addColorStop(0, '#64748B');
+    g.addColorStop(0.28, '#F8FAFC');
+    g.addColorStop(0.5, '#E2E8F0');
+    g.addColorStop(0.75, '#94A3B8');
+    g.addColorStop(1, '#F1F5F9');
+    return g;
+  }
+  if (finish === 'holografico') {
+    const g = ctx.createLinearGradient(x1, y1, x2, y2);
+    g.addColorStop(0, '#38BDF8');
+    g.addColorStop(0.25, '#E879F9');
+    g.addColorStop(0.5, '#FACC15');
+    g.addColorStop(0.75, '#34D399');
+    g.addColorStop(1, '#38BDF8');
+    return g;
+  }
+  return card.textColor || fallbackColor;
+}
+
+async function drawStickerListOnCard(
+  ctx: CanvasRenderingContext2D,
+  stickers: Photocard['stickers'],
+  plateX: number,
+  plateY: number,
+  plateW: number,
+  plateH: number
+) {
+  for (const stk of stickers) {
+    const sx = plateX + (stk.x / 100) * plateW;
+    const sy = plateY + (stk.y / 100) * plateH;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate((stk.rotation * Math.PI) / 180);
+    ctx.scale(stk.scale, stk.scale);
+    if (stk.isImage) {
+      try {
+        const sImg = await loadImage(stk.content);
+        ctx.drawImage(sImg, -64, -64, 128, 128);
+      } catch {
+        // skip
+      }
+    } else if (stk.content.length <= 2) {
+      ctx.font = '88px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stk.content, 0, 0);
+    } else {
+      ctx.fillStyle = stk.bgColor || '#F59E0B';
+      drawRoundedRect(ctx, -95, -30, 190, 60, 14);
+      ctx.fill();
+      ctx.fillStyle = stk.textColor || '#0B0D14';
+      ctx.font = '700 28px Outfit, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stk.content, 0, 2);
+    }
+    ctx.restore();
+  }
+}
+
 export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
   const W = 1080;
   const H = 1512;
@@ -272,6 +353,42 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
     grad.addColorStop(0.35, '#F8FAFC');
     grad.addColorStop(0.65, '#38BDF8');
     grad.addColorStop(1, '#0F172A');
+  } else if (card.frameStyle === 'fc-toty') {
+    grad.addColorStop(0, '#071952');
+    grad.addColorStop(0.35, '#1D4ED8');
+    grad.addColorStop(0.55, '#FDE68A');
+    grad.addColorStop(1, '#091338');
+  } else if (card.frameStyle === 'fc-utoty') {
+    grad.addColorStop(0, '#78350F');
+    grad.addColorStop(0.35, '#FBBF24');
+    grad.addColorStop(0.6, '#FFFBEB');
+    grad.addColorStop(0.8, '#38BDF8');
+    grad.addColorStop(1, '#451A03');
+  } else if (card.frameStyle === 'fc-icon') {
+    grad.addColorStop(0, '#CBD5E1');
+    grad.addColorStop(0.35, '#FFFFFF');
+    grad.addColorStop(0.65, '#F3D57C');
+    grad.addColorStop(1, '#E2E8F0');
+  } else if (card.frameStyle === 'fc-record-breaker') {
+    grad.addColorStop(0, '#3B0764');
+    grad.addColorStop(0.4, '#DB2777');
+    grad.addColorStop(0.7, '#38BDF8');
+    grad.addColorStop(1, '#0F172A');
+  } else if (card.frameStyle === 'fc-thunder') {
+    grad.addColorStop(0, '#082F49');
+    grad.addColorStop(0.4, '#0EA5E9');
+    grad.addColorStop(0.6, '#FACC15');
+    grad.addColorStop(1, '#020617');
+  } else if (card.frameStyle === 'fc-plasma-fire') {
+    grad.addColorStop(0, '#450A0A');
+    grad.addColorStop(0.35, '#EF4444');
+    grad.addColorStop(0.65, '#F97316');
+    grad.addColorStop(1, '#FDE047');
+  } else if (card.frameStyle === 'fireworks-gala') {
+    grad.addColorStop(0, '#090D1E');
+    grad.addColorStop(0.35, '#312E81');
+    grad.addColorStop(0.68, '#EC4899');
+    grad.addColorStop(1, '#F59E0B');
   } else if (card.frameStyle === 'polaroid') {
     grad.addColorStop(0, '#F8FAFC');
     grad.addColorStop(1, '#E2E8F0');
@@ -381,70 +498,7 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
   ctx.fillStyle = scrim;
   ctx.fillRect(photoX, photoY, photoW, photoH);
 
-  // Stickers
-  for (const stk of card.stickers) {
-    const sx = photoX + (stk.x / 100) * photoW;
-    const sy = photoY + (stk.y / 100) * photoH;
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate((stk.rotation * Math.PI) / 180);
-    ctx.scale(stk.scale, stk.scale);
-    if (stk.isImage) {
-      try {
-        const sImg = await loadImage(stk.content);
-        ctx.drawImage(sImg, -64, -64, 128, 128);
-      } catch {
-        // skip
-      }
-    } else if (stk.content.length <= 2) {
-      ctx.font = '88px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(stk.content, 0, 0);
-    } else {
-      ctx.fillStyle = stk.bgColor || '#F59E0B';
-      drawRoundedRect(ctx, -95, -30, 190, 60, 14);
-      ctx.fill();
-      ctx.fillStyle = stk.textColor || '#0B0D14';
-      ctx.font = '700 28px Outfit, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(stk.content, 0, 2);
-    }
-    ctx.restore();
-  }
-
-  // Top-left rating / OVR badge inside safe shape inset
-  const badgeTopOffset =
-    effectiveShape === 'arco' ||
-    effectiveShape === 'corazon' ||
-    effectiveShape === 'escudo' ||
-    effectiveShape === 'estrella' ||
-    effectiveShape === 'octagono'
-      ? 145
-      : effectiveShape === 'hexagono' ||
-          effectiveShape === 'ticket' ||
-          effectiveShape === 'nube' ||
-          effectiveShape === 'pergamino'
-        ? 110
-        : 24;
-  const badgeSideOffset =
-    isNarrowShape || effectiveShape === 'arco' || effectiveShape === 'pergamino' ? 90 : 24;
-
-  ctx.fillStyle = 'rgba(11, 13, 20, 0.72)';
-  drawRoundedRect(ctx, photoX + badgeSideOffset, photoY + badgeTopOffset, 148, 178, 22);
-  ctx.fill();
-  ctx.fillStyle = card.frameStyle === 'gold' ? '#FDE68A' : '#38BDF8';
-  ctx.font = '800 64px Outfit, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(card.ratingOrBadge, photoX + badgeSideOffset + 74, photoY + badgeTopOffset + 74);
-  ctx.fillStyle = '#E2E8F0';
-  ctx.font = '700 26px Outfit, sans-serif';
-  ctx.fillText(card.categoryLabel.slice(0, 8), photoX + badgeSideOffset + 74, photoY + badgeTopOffset + 112);
-  ctx.font = '34px sans-serif';
-  ctx.fillText(card.countryFlag, photoX + badgeSideOffset + 74, photoY + badgeTopOffset + 156);
-
-  // Card Visual Effect Overlay in Canvas Export
+  // Card Visual Effect Overlay in Canvas Export (inside photo viewport)
   if (card.cardEffect === 'vignette-noir') {
     const vig = ctx.createRadialGradient(
       photoX + photoW / 2,
@@ -496,7 +550,99 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
     ctx.fillRect(photoX, photoY + photoH * 0.25, photoW, 24);
     ctx.fillStyle = 'rgba(244,63,94,0.16)';
     ctx.fillRect(photoX, photoY + photoH * 0.62, photoW, 18);
+  } else if (card.cardEffect === 'fireworks' || card.frameStyle === 'fireworks-gala') {
+    const bursts = [
+      { cx: photoX + photoW * 0.24, cy: photoY + photoH * 0.28, colors: ['#FDE047', '#38BDF8', '#F472B6'] },
+      { cx: photoX + photoW * 0.76, cy: photoY + photoH * 0.24, colors: ['#F472B6', '#FDE047', '#34D399'] },
+      { cx: photoX + photoW * 0.5, cy: photoY + photoH * 0.44, colors: ['#38BDF8', '#FB923C', '#FFFFFF'] },
+    ];
+    bursts.forEach((b) => {
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * 2 * i) / 18;
+        const r = 48 + (i % 3) * 26;
+        const px = b.cx + Math.cos(angle) * r;
+        const py = b.cy + Math.sin(angle) * r;
+        ctx.fillStyle = b.colors[i % b.colors.length];
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  } else if (card.cardEffect === 'fc-lightning' || card.frameStyle === 'fc-thunder') {
+    const lg = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
+    lg.addColorStop(0.35, 'rgba(56,189,248,0)');
+    lg.addColorStop(0.49, 'rgba(56,189,248,0.34)');
+    lg.addColorStop(0.51, 'rgba(255,255,255,0.45)');
+    lg.addColorStop(0.65, 'rgba(192,132,252,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(photoX, photoY, photoW, photoH);
+  } else if (card.cardEffect === 'fc-flame-aura' || card.frameStyle === 'fc-plasma-fire') {
+    const fg = ctx.createRadialGradient(
+      photoX + photoW * 0.5,
+      photoY + photoH * 0.92,
+      20,
+      photoX + photoW * 0.5,
+      photoY + photoH * 0.92,
+      photoH * 0.7
+    );
+    fg.addColorStop(0, 'rgba(249,115,22,0.48)');
+    fg.addColorStop(0.6, 'rgba(239,68,68,0.22)');
+    fg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(photoX, photoY, photoW, photoH);
   }
+  ctx.restore();
+
+  // Stickers placed UNDER text (can sit anywhere across the full card plate!)
+  const underTextStickers = card.stickers.filter((s) => s.layer === 'under-text');
+  const overTextStickers = card.stickers.filter((s) => s.layer !== 'under-text');
+  await drawStickerListOnCard(ctx, underTextStickers, pad, pad, innerW, innerH);
+
+  // Top-left rating / OVR badge inside safe shape inset
+  const badgeTopOffset =
+    effectiveShape === 'arco' ||
+    effectiveShape === 'corazon' ||
+    effectiveShape === 'escudo' ||
+    effectiveShape === 'estrella' ||
+    effectiveShape === 'octagono'
+      ? 145
+      : effectiveShape === 'hexagono' ||
+          effectiveShape === 'ticket' ||
+          effectiveShape === 'nube' ||
+          effectiveShape === 'pergamino'
+        ? 110
+        : 24;
+  const badgeSideOffset =
+    isNarrowShape || effectiveShape === 'arco' || effectiveShape === 'pergamino' ? 90 : 24;
+
+  ctx.fillStyle = 'rgba(11, 13, 20, 0.72)';
+  drawRoundedRect(ctx, photoX + badgeSideOffset, photoY + badgeTopOffset, 148, 178, 22);
+  ctx.fill();
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX + badgeSideOffset,
+    photoY + badgeTopOffset,
+    photoX + badgeSideOffset + 148,
+    photoY + badgeTopOffset + 90,
+    card,
+    card.frameStyle === 'gold' ? '#FDE68A' : '#38BDF8'
+  );
+  ctx.font = '800 64px Outfit, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(card.ratingOrBadge, photoX + badgeSideOffset + 74, photoY + badgeTopOffset + 74);
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX + badgeSideOffset,
+    photoY + badgeTopOffset + 90,
+    photoX + badgeSideOffset + 148,
+    photoY + badgeTopOffset + 120,
+    card,
+    '#E2E8F0'
+  );
+  ctx.font = '700 26px Outfit, sans-serif';
+  ctx.fillText(card.categoryLabel.slice(0, 8), photoX + badgeSideOffset + 74, photoY + badgeTopOffset + 112);
+  ctx.font = '34px sans-serif';
+  ctx.fillText(card.countryFlag, photoX + badgeSideOffset + 74, photoY + badgeTopOffset + 156);
 
   // Title inside bottom of photo (adapts alignment & width to frame shape)
   const titleMarginX = centerBottom
@@ -508,13 +654,28 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
   ctx.textAlign = centerBottom ? 'center' : 'left';
   const titleAnchorX = centerBottom ? photoX + photoW / 2 : photoX + titleMarginX;
   const titleY = photoY + photoH - (centerBottom ? 82 : 72);
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX,
+    titleY - 40,
+    photoX + photoW,
+    titleY + 10,
+    card,
+    '#FFFFFF'
+  );
   ctx.font = `800 ${isNarrowShape ? 46 : 54}px Outfit, sans-serif`;
   ctx.fillText(card.title.slice(0, 26), titleAnchorX, titleY, maxTitleWidth);
-  ctx.fillStyle = '#CBD5E1';
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX,
+    titleY + 14,
+    photoX + photoW,
+    titleY + 52,
+    card,
+    '#CBD5E1'
+  );
   ctx.font = '500 26px Plus Jakarta Sans, sans-serif';
   ctx.fillText(card.subtitle.slice(0, 40), titleAnchorX, titleY + 44, maxTitleWidth);
-  ctx.restore();
 
   // Bottom footer bar (Location, Date, Edition)
   const footerY = photoY + photoH + 46;
@@ -526,11 +687,27 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
       : photoX + 10;
   const maxFooterWidth = centerBottom ? W * 0.56 : photoW - 160;
   ctx.textAlign = centerBottom ? 'center' : 'left';
-  ctx.fillStyle = textDark ? '#0F172A' : '#F8FAFC';
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX,
+    footerY - 12,
+    photoX + photoW,
+    footerY + 24,
+    card,
+    textDark ? '#0F172A' : '#F8FAFC'
+  );
   ctx.font = '700 28px Outfit, sans-serif';
   ctx.fillText(card.location.slice(0, 34), footerAnchorX, footerY + 14, maxFooterWidth);
 
-  ctx.fillStyle = textDark ? '#475569' : '#94A3B8';
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX,
+    footerY + 34,
+    photoX + photoW,
+    footerY + 66,
+    card,
+    textDark ? '#475569' : '#94A3B8'
+  );
   ctx.font = '500 24px Plus Jakarta Sans, sans-serif';
   ctx.fillText(
     `${card.eventDate}  ·  ${card.editionLabel}`,
@@ -539,7 +716,15 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
     maxFooterWidth
   );
 
-  ctx.fillStyle = textDark ? '#0284C7' : '#38BDF8';
+  ctx.fillStyle = getCardTextFillStyle(
+    ctx,
+    photoX,
+    footerY + 78,
+    photoX + photoW,
+    footerY + 112,
+    card,
+    textDark ? '#0284C7' : '#38BDF8'
+  );
   ctx.font = '600 21px JetBrains Mono, monospace';
   ctx.fillText(card.serialCode, footerAnchorX, footerY + 102, maxFooterWidth);
   ctx.textAlign = 'left';
@@ -557,6 +742,9 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
     );
     ctx.textAlign = 'left';
   }
+
+  // Stickers placed OVER text (anywhere across full card front)
+  await drawStickerListOnCard(ctx, overTextStickers, pad, pad, innerW, innerH);
 
   // Uploaded Transparent PNG Frame Overlay (if overlay mode)
   if (card.customFrameUrl && card.customFrameMode === 'overlay') {
@@ -777,16 +965,16 @@ export interface SocialPresetSpec {
 export const SOCIAL_PRESETS: SocialPresetSpec[] = [
   {
     id: 'instagram-post',
-    label: 'Instagram Feed',
-    platform: 'Instagram',
+    label: 'Publicación Cuadrada 1:1',
+    platform: 'Redes 1:1',
     dimensionsLabel: '1080 × 1080 · 1:1',
     width: 1080,
     height: 1080,
   },
   {
     id: 'instagram-story',
-    label: 'Instagram Story',
-    platform: 'Instagram',
+    label: 'Historia Vertical 9:16',
+    platform: 'Redes 9:16',
     dimensionsLabel: '1080 × 1920 · 9:16',
     width: 1080,
     height: 1920,
@@ -1069,7 +1257,7 @@ export async function renderSocialShare3DDataUrl(
     ctx.fillText(card.editionLabel, 340, 1608);
     ctx.fillText('Abre audio y autógrafo digital', 340, 1646);
   } else {
-    // Square 1080x1080 Instagram Feed
+    // Square 1080x1080 Social Feed
     if (backImg) {
       drawCardWith3DPerspective(ctx, backImg, 395, 480, 330, 462, angleDeg + 20, edgeColor);
     }

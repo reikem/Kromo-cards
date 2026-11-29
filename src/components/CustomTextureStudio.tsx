@@ -19,6 +19,7 @@ import type {
   TexturePatternType,
 } from '../types/kromacard';
 import { COMMUNITY_CATEGORIES } from '../utils/frameShapes';
+import { hasActiveGoogleSession, subscribeDriveAuthState } from '../utils/googleDriveAuth';
 import { DriveExportButton } from './DriveExportButton';
 import { ImageSourceSection } from './ImageSourceSection';
 
@@ -104,6 +105,14 @@ export const CustomTextureStudio: React.FC<CustomTextureStudioProps> = ({
   onCreateTexture,
   onNotifyToast,
 }) => {
+  const [hasSession, setHasSession] = useState<boolean>(() => hasActiveGoogleSession());
+
+  useEffect(() => {
+    const sync = () => setHasSession(hasActiveGoogleSession());
+    sync();
+    return subscribeDriveAuthState(sync);
+  }, []);
+
   const [mode, setMode] = useState<'create' | 'camera' | 'upload'>('create');
   const [patternType, setPatternType] =
     useState<Exclude<TexturePatternType, 'subida'>>('prisma');
@@ -993,7 +1002,7 @@ export const CustomTextureStudio: React.FC<CustomTextureStudioProps> = ({
                       </div>
                     </div>
                   </button>
-                  <div className="px-2 py-1.5 grid grid-cols-2 gap-1">
+                  <div className={`px-2 py-1.5 grid gap-1 ${hasSession ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -1005,14 +1014,16 @@ export const CustomTextureStudio: React.FC<CustomTextureStudioProps> = ({
                       <Download className="w-3 h-3" />
                       <span>PNG</span>
                     </button>
-                    <DriveExportButton
-                      compact
-                      source={tex.imageUrl}
-                      fileNameBase={`textura-${tex.name}`}
-                      description={`Textura "${tex.name}" exportada desde Kromacard`}
-                      label="Drive"
-                      onNotifyToast={onNotifyToast}
-                    />
+                    {hasSession && (
+                      <DriveExportButton
+                        compact
+                        source={tex.imageUrl}
+                        fileNameBase={`textura-${tex.name}`}
+                        description={`Textura "${tex.name}" exportada desde Kromacard`}
+                        label="Drive"
+                        onNotifyToast={onNotifyToast}
+                      />
+                    )}
                   </div>
                 </div>
               );

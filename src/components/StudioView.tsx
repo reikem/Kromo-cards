@@ -14,8 +14,10 @@ import {
   Palette,
   PenTool,
   Plus,
+  Printer,
   QrCode,
   Save,
+  Share2,
   Sliders,
   Sticker,
   Ticket,
@@ -40,6 +42,7 @@ import type {
   ImageFilterConfig,
   Photocard,
   PlacedSticker,
+  TextFinishStyle,
   TextureEffect,
   VisibilityMode,
 } from '../types/kromacard';
@@ -59,6 +62,7 @@ import {
   type StickerCategoryId,
 } from '../utils/stickerLibrary';
 import { renderCardFrontDataUrl } from '../utils/cardExporter';
+import { hasActiveGoogleSession, subscribeDriveAuthState } from '../utils/googleDriveAuth';
 import {
   downloadSvgDataUrl,
   isSvgDataUrl,
@@ -74,6 +78,7 @@ import { CustomFrameStudio } from './CustomFrameStudio';
 import { CustomTextureStudio, exportTextureImageAsPng } from './CustomTextureStudio';
 import { DriveExportButton } from './DriveExportButton';
 import { ImageSourceSection } from './ImageSourceSection';
+import { SocialShareModal } from './SocialShareModal';
 import { StudioTutorial } from './StudioTutorial';
 
 export type StudioTab = 'photo' | 'frame' | 'details' | 'stickers' | 'back';
@@ -89,11 +94,13 @@ interface StudioViewProps {
   newStickerIds?: string[];
   initialTab?: StudioTab;
   editingCard?: Photocard | null;
+  hasGoogleSession?: boolean;
   onSaveCard: (card: Partial<Photocard>) => Promise<void>;
   onCreateFilter: (filter: Partial<ImageFilterConfig>) => Promise<ImageFilterConfig>;
   onCreateTexture: (texture: Partial<CustomTexture>) => Promise<CustomTexture>;
   onCreateFrame?: (frame: Partial<CustomFramePreset>) => Promise<CustomFramePreset>;
   onOpenStickerCreator: (cardDraft: Photocard) => void;
+  onOpenPrint?: (cardDraft: Photocard) => void;
   onNotifyToast: (msg: string) => void;
 }
 
@@ -121,8 +128,26 @@ const FRAME_OPTIONS: { id: FrameStyle; label: string; desc: string }[] = [
   { id: 'royal-velvet', label: 'Terciopelo Real', desc: 'Púrpura gala y oro' },
   { id: 'sakura-pearl', label: 'Sakura Perla', desc: 'Nácar rosa dorado' },
   { id: 'liquid-chrome', label: 'Cromo Líquido', desc: 'Mercurio irisado' },
+  { id: 'fc-toty', label: 'FC TOTY Cristal', desc: 'Azul real animado' },
+  { id: 'fc-utoty', label: 'FC UTOTY Oro', desc: 'Aura dorada animada' },
+  { id: 'fc-icon', label: 'FC Icon Blanco', desc: 'Platina y oro animado' },
+  { id: 'fc-record-breaker', label: 'FC Record Breaker', desc: 'Neón púrpura animado' },
+  { id: 'fc-thunder', label: 'FC Rayo Thunder', desc: 'Pulso eléctrico azul' },
+  { id: 'fc-plasma-fire', label: 'FC Plasma Fuego', desc: 'Llamas neón animadas' },
+  { id: 'fireworks-gala', label: 'Gala Fuegos CSS', desc: 'Marco y fuegos activos' },
   { id: 'custom', label: 'Color Libre', desc: 'Elige tus colores' },
   { id: 'polaroid', label: 'Polaroid', desc: 'Borde clásico' },
+];
+
+const TEXT_SOLID_SWATCHES = [
+  '#FFFFFF',
+  '#0F172A',
+  '#38BDF8',
+  '#E879F9',
+  '#FDE68A',
+  '#34D399',
+  '#FB7185',
+  '#A78BFA',
 ];
 
 const QUICK_COLORS = [
@@ -147,13 +172,31 @@ export const StudioView: React.FC<StudioViewProps> = ({
   newStickerIds = [],
   initialTab = 'photo',
   editingCard,
+  hasGoogleSession,
   onSaveCard,
   onCreateFilter,
   onCreateTexture,
   onCreateFrame,
   onOpenStickerCreator,
+  onOpenPrint,
   onNotifyToast,
 }) => {
+  const [driveSessionReady, setDriveSessionReady] = useState<boolean>(() =>
+    hasGoogleSession ?? hasActiveGoogleSession()
+  );
+
+  useEffect(() => {
+    if (typeof hasGoogleSession === 'boolean') {
+      setDriveSessionReady(hasGoogleSession);
+      return;
+    }
+    const sync = () => setDriveSessionReady(hasActiveGoogleSession());
+    sync();
+    return subscribeDriveAuthState(sync);
+  }, [hasGoogleSession]);
+
+  const showGoogleDriveUi = hasGoogleSession ?? driveSessionReady;
+
   const [activeTab, setActiveTab] = useState<StudioTab>(initialTab);
   const [previewSide, setPreviewSide] = useState<'front' | 'back'>(
     initialTab === 'back' ? 'back' : 'front'
@@ -206,6 +249,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
   );
   const [primaryColor, setPrimaryColor] = useState(editingCard?.primaryColor || '#38BDF8');
   const [secondaryColor, setSecondaryColor] = useState(editingCard?.secondaryColor || '#E879F9');
+  const [textColor, setTextColor] = useState(editingCard?.textColor || '#FFFFFF');
+  const [textFinish, setTextFinish] = useState<TextFinishStyle>(
+    editingCard?.textFinish || 'solid'
+  );
+  const [showShareModal, setShowShareModal] = useState(false);
   const [texture, setTexture] = useState<TextureEffect>(editingCard?.texture || 'prism');
   const [customTextureUrl, setCustomTextureUrl] = useState<string | undefined>(
     editingCard?.customTextureUrl
@@ -554,6 +602,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
     cardEffect,
     primaryColor,
     secondaryColor,
+    textColor,
+    textFinish,
     texture,
     customTextureUrl,
     shineIntensity,
@@ -692,18 +742,40 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <span>{saving ? 'Guardando...' : editingCard ? 'Actualizar Photocard' : 'Guardar en mi Colección'}</span>
           </button>
 
-          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0D14]/80 border border-white/10">
-            <span className="text-[11px] text-slate-300 font-medium pl-1">
-              Respalda tu carta en la nube
-            </span>
-            <DriveExportButton
-              source={() => renderCardFrontDataUrl(previewCard)}
-              fileNameBase={`card-${title || 'kromacard'}`}
-              description={`Photocard 3D "${title}" exportada desde Kromacard Studio`}
-              label="Guardar Card en Drive"
-              onNotifyToast={onNotifyToast}
-            />
-          </div>
+          {onOpenPrint && (
+            <button
+              type="button"
+              onClick={() => onOpenPrint(previewCard)}
+              className="w-full min-h-[44px] px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+            >
+              <Printer className="w-4 h-4 text-amber-300" />
+              <span>Exportar para Imprimir (Pliego A4)</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowShareModal(true)}
+            className="w-full min-h-[44px] px-5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+          >
+            <Share2 className="w-4 h-4 text-emerald-400" />
+            <span>Enviar por Correo, WhatsApp o Redes</span>
+          </button>
+
+          {showGoogleDriveUi && (
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0D14]/80 border border-white/10">
+              <span className="text-[11px] text-slate-300 font-medium pl-1">
+                Respalda tu carta en la nube
+              </span>
+              <DriveExportButton
+                source={() => renderCardFrontDataUrl(previewCard)}
+                fileNameBase={`card-${title || 'kromacard'}`}
+                description={`Photocard 3D "${title}" exportada desde Kromacard Studio`}
+                label="Guardar Card en Drive"
+                onNotifyToast={onNotifyToast}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -796,31 +868,33 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#0B0D14] border border-white/10">
-              <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src={photoUrl}
-                  alt="Foto actual de tu photocard"
-                  referrerPolicy="no-referrer"
-                  className="w-11 h-14 rounded-lg object-cover border border-white/15 shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">
-                    Foto activa de la tarjeta
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    Expórtala directamente a tu carpeta de Google Drive
+            {showGoogleDriveUi && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#0B0D14] border border-white/10">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={photoUrl}
+                    alt="Foto actual de tu photocard"
+                    referrerPolicy="no-referrer"
+                    className="w-11 h-14 rounded-lg object-cover border border-white/15 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">
+                      Foto activa de la tarjeta
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate">
+                      Expórtala directamente a tu carpeta de Google Drive
+                    </div>
                   </div>
                 </div>
+                <DriveExportButton
+                  source={photoUrl}
+                  fileNameBase={`foto-${title || 'photocard'}`}
+                  description={`Foto de photocard "${title}" exportada desde Kromacard`}
+                  label="Guardar Foto en Drive"
+                  onNotifyToast={onNotifyToast}
+                />
               </div>
-              <DriveExportButton
-                source={photoUrl}
-                fileNameBase={`foto-${title || 'photocard'}`}
-                description={`Foto de photocard "${title}" exportada desde Kromacard`}
-                label="Guardar Foto en Drive"
-                onNotifyToast={onNotifyToast}
-              />
-            </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
@@ -1285,7 +1359,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           </div>
                         </div>
                       </button>
-                      <div className="px-2 pb-2 grid grid-cols-2 gap-1">
+                      <div className={`px-2 pb-2 grid gap-1 ${showGoogleDriveUi ? 'grid-cols-2' : 'grid-cols-1'}`}>
                         <button
                           type="button"
                           onClick={() => {
@@ -1297,14 +1371,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           <Download className="w-3 h-3" />
                           <span>PNG</span>
                         </button>
-                        <DriveExportButton
-                          compact
-                          source={holo.imageUrl}
-                          fileNameBase={`lamina-${holo.label}`}
-                          description={`Lámina holográfica "${holo.label}" de Kromacard`}
-                          label="Drive"
-                          onNotifyToast={onNotifyToast}
-                        />
+                        {showGoogleDriveUi && (
+                          <DriveExportButton
+                            compact
+                            source={holo.imageUrl}
+                            fileNameBase={`lamina-${holo.label}`}
+                            description={`Lámina holográfica "${holo.label}" de Kromacard`}
+                            label="Drive"
+                            onNotifyToast={onNotifyToast}
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -1525,6 +1601,103 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white"
                 />
               </label>
+            </div>
+
+            {/* Color y Acabado de Textos (Oro, Plata, Holográfico y Color Libre) */}
+            <div className="p-4 rounded-2xl bg-[#0B0D14] border border-white/10 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-white">
+                  Color y Acabado de los Textos
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  {textFinish === 'oro'
+                    ? 'Acabado Oro 24k'
+                    : textFinish === 'plata'
+                      ? 'Acabado Plata Metálica'
+                      : textFinish === 'holografico'
+                        ? 'Acabado Holográfico'
+                        : `Color sólido (${textColor})`}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(
+                  [
+                    {
+                      id: 'oro',
+                      label: 'Oro',
+                      preview: 'bg-gradient-to-r from-amber-600 via-amber-200 to-yellow-500 text-slate-950',
+                    },
+                    {
+                      id: 'plata',
+                      label: 'Plata',
+                      preview: 'bg-gradient-to-r from-slate-500 via-white to-slate-300 text-slate-950',
+                    },
+                    {
+                      id: 'holografico',
+                      label: 'Holográfico',
+                      preview: 'bg-gradient-to-r from-sky-400 via-fuchsia-400 to-amber-300 text-slate-950',
+                    },
+                    {
+                      id: 'solid',
+                      label: 'Color Sólido',
+                      preview: 'bg-white/10 text-white border border-white/15',
+                    },
+                  ] as const
+                ).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setTextFinish(preset.id);
+                      setPreviewSide('front');
+                    }}
+                    className={`min-h-[40px] px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
+                      preset.preview
+                    } ${
+                      textFinish === preset.id
+                        ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-[#0B0D14]'
+                        : 'opacity-85 hover:opacity-100'
+                    }`}
+                  >
+                    <span>{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {TEXT_SOLID_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => {
+                      setTextColor(hex);
+                      setTextFinish('solid');
+                      setPreviewSide('front');
+                    }}
+                    aria-label={`Color de texto ${hex}`}
+                    className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                      textFinish === 'solid' && textColor.toLowerCase() === hex.toLowerCase()
+                        ? 'border-sky-400 scale-110'
+                        : 'border-white/25'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+                <label className="ml-auto flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-[11px] text-slate-300 cursor-pointer">
+                  <span>Personalizado</span>
+                  <input
+                    type="color"
+                    value={textColor}
+                    onChange={(e) => {
+                      setTextColor(e.target.value);
+                      setTextFinish('solid');
+                      setPreviewSide('front');
+                    }}
+                    className="w-7 h-7 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
@@ -1812,68 +1985,147 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
 
             {placedStickers.length > 0 && (
-              <div className="space-y-2 pt-3 border-t border-white/10">
+              <div className="space-y-2.5 pt-3 border-t border-white/10">
                 <div className="text-xs font-semibold text-slate-400">
-                  Stickers colocados en tu carta ({placedStickers.length}) · Arrástralos sobre la vista 3D
+                  Stickers en tu carta ({placedStickers.length}) · Arrástralos por toda la carta o colócalos bajo el texto
                 </div>
-                {placedStickers.map((ps) => (
-                  <div
-                    key={ps.id}
-                    className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-xl bg-white/5"
-                  >
-                    <span className="text-xs font-medium text-white truncate min-w-[90px]">
-                      {ps.name}
-                    </span>
-                    <div className="flex items-center gap-3 ml-auto">
-                      <label className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                        <span>Tamaño</span>
-                        <input
-                          type="range"
-                          min={0.6}
-                          max={2}
-                          step={0.1}
-                          value={ps.scale}
-                          onChange={(e) =>
-                            setPlacedStickers((prev) =>
-                              prev.map((item) =>
-                                item.id === ps.id ? { ...item, scale: Number(e.target.value) } : item
+                {placedStickers.map((ps) => {
+                  const isUnderText = ps.layer === 'under-text';
+                  return (
+                    <div
+                      key={ps.id}
+                      className="space-y-2 p-3 rounded-xl bg-white/5 border border-white/10"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-white truncate min-w-[90px]">
+                          {ps.name}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPlacedStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === ps.id
+                                    ? {
+                                        ...item,
+                                        layer: isUnderText ? 'over-text' : 'under-text',
+                                      }
+                                    : item
+                                )
+                              );
+                              setPreviewSide('front');
+                            }}
+                            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border transition-colors ${
+                              isUnderText
+                                ? 'bg-amber-400/20 border-amber-400/50 text-amber-200'
+                                : 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                            }`}
+                          >
+                            {isUnderText ? 'Bajo el texto' : 'Sobre el texto'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPlacedStickers((prev) => prev.filter((item) => item.id !== ps.id))
+                            }
+                            aria-label="Quitar sticker"
+                            className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded-lg text-rose-400 hover:bg-rose-500/15"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                        <label className="flex flex-col gap-1 text-[10px] text-slate-400">
+                          <span className="flex justify-between">
+                            <span>Pos. X</span>
+                            <span className="font-mono-num text-slate-200">{ps.x}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={4}
+                            max={96}
+                            step={1}
+                            value={ps.x}
+                            onChange={(e) =>
+                              setPlacedStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === ps.id ? { ...item, x: Number(e.target.value) } : item
+                                )
                               )
-                            )
-                          }
-                          className="w-16 accent-sky-400"
-                        />
-                      </label>
-                      <label className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                        <span>Giro</span>
-                        <input
-                          type="range"
-                          min={-45}
-                          max={45}
-                          step={1}
-                          value={ps.rotation}
-                          onChange={(e) =>
-                            setPlacedStickers((prev) =>
-                              prev.map((item) =>
-                                item.id === ps.id ? { ...item, rotation: Number(e.target.value) } : item
+                            }
+                            className="w-full accent-emerald-400"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1 text-[10px] text-slate-400">
+                          <span className="flex justify-between">
+                            <span>Pos. Y</span>
+                            <span className="font-mono-num text-slate-200">{ps.y}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={4}
+                            max={96}
+                            step={1}
+                            value={ps.y}
+                            onChange={(e) =>
+                              setPlacedStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === ps.id ? { ...item, y: Number(e.target.value) } : item
+                                )
                               )
-                            )
-                          }
-                          className="w-16 accent-fuchsia-400"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPlacedStickers((prev) => prev.filter((item) => item.id !== ps.id))
-                        }
-                        aria-label="Quitar sticker"
-                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-rose-400 hover:bg-rose-500/15"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                            }
+                            className="w-full accent-emerald-400"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1 text-[10px] text-slate-400">
+                          <span className="flex justify-between">
+                            <span>Tamaño</span>
+                            <span className="font-mono-num text-slate-200">{ps.scale}x</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0.6}
+                            max={2}
+                            step={0.1}
+                            value={ps.scale}
+                            onChange={(e) =>
+                              setPlacedStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === ps.id ? { ...item, scale: Number(e.target.value) } : item
+                                )
+                              )
+                            }
+                            className="w-full accent-sky-400"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1 text-[10px] text-slate-400">
+                          <span className="flex justify-between">
+                            <span>Giro</span>
+                            <span className="font-mono-num text-slate-200">{ps.rotation}°</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={-45}
+                            max={45}
+                            step={1}
+                            value={ps.rotation}
+                            onChange={(e) =>
+                              setPlacedStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === ps.id ? { ...item, rotation: Number(e.target.value) } : item
+                                )
+                              )
+                            }
+                            className="w-full accent-fuchsia-400"
+                          />
+                        </label>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2360,6 +2612,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         )}
       </div>
+
+      {showShareModal && (
+        <SocialShareModal
+          card={previewCard}
+          onClose={() => setShowShareModal(false)}
+          onNotifyToast={onNotifyToast}
+        />
+      )}
     </div>
   );
 };

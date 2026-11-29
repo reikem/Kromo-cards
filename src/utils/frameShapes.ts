@@ -105,6 +105,10 @@ export const CARD_VISUAL_EFFECTS: CardVisualEffectSpec[] = [
   { id: 'cyber-glitch', label: 'Glitch Cyber', desc: 'Barrido neón cian/rojo' },
   { id: 'rainbow-edge', label: 'Borde Arcoíris', desc: 'Aro irisado interior' },
   { id: 'confetti-shimmer', label: 'Confeti VIP', desc: 'Partículas de fiesta' },
+  { id: 'fireworks', label: 'Fuegos Artificiales CSS', desc: 'Estallidos de chispas en el cielo' },
+  { id: 'fc-lightning', label: 'Rayos FC Thunder', desc: 'Descargas eléctricas de campeón' },
+  { id: 'fc-toty-crystals', label: 'Cristales FC TOTY', desc: 'Destellos diamante azul y oro' },
+  { id: 'fc-flame-aura', label: 'Aura Plasma FC', desc: 'Llamas neón y pulso ardiente' },
 ];
 
 export interface CelebrationThemeSpec {

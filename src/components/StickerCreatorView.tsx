@@ -20,7 +20,10 @@ interface StickerCreatorViewProps {
   returnCardTitle?: string;
   onBackToStudio: () => void;
   onCreateSticker: (sticker: Partial<CustomSticker>) => Promise<CustomSticker>;
-  onCreateAndAttachToCard?: (sticker: Partial<CustomSticker>) => Promise<CustomSticker>;
+  onCreateAndAttachToCard?: (
+    sticker: Partial<CustomSticker>,
+    options?: { layer: 'over-text' | 'under-text' }
+  ) => Promise<CustomSticker>;
   onNotifyToast: (msg: string) => void;
 }
 
@@ -65,6 +68,7 @@ export const StickerCreatorView: React.FC<StickerCreatorViewProps> = ({
   const [textColor, setTextColor] = useState('#0B0D14');
   const [stickerImage, setStickerImage] = useState('');
   const [stickerCategory, setStickerCategory] = useState<CommunityCategory>('musica');
+  const [defaultLayer, setDefaultLayer] = useState<'over-text' | 'under-text'>('over-text');
   const [sharePublic, setSharePublic] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -133,10 +137,12 @@ export const StickerCreatorView: React.FC<StickerCreatorViewProps> = ({
     setSubmitting(true);
     try {
       if (onCreateAndAttachToCard) {
-        const created = await onCreateAndAttachToCard(payload);
+        const created = await onCreateAndAttachToCard(payload, { layer: defaultLayer });
         resetForm();
         onNotifyToast(
-          `Sticker "${created.name}" creado, marcado como nuevo y añadido a tu Photocard.`
+          `Sticker "${created.name}" creado y añadido (${
+            defaultLayer === 'under-text' ? 'bajo el texto' : 'sobre el texto'
+          }). Muévelo libremente por toda la carta.`
         );
       } else {
         const created = await onCreateSticker(payload);
@@ -406,6 +412,36 @@ export const StickerCreatorView: React.FC<StickerCreatorViewProps> = ({
               onNotifyToast={onNotifyToast}
             />
           )}
+
+          <div className="p-3 rounded-2xl bg-[#0B0D14] border border-white/10 space-y-2">
+            <div className="text-[11px] font-semibold text-slate-300">
+              Ubicación inicial en la carta (luego podrás moverlo a cualquier parte)
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setDefaultLayer('over-text')}
+                className={`min-h-[36px] px-3 rounded-xl text-xs font-bold border transition-colors ${
+                  defaultLayer === 'over-text'
+                    ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                    : 'bg-white/5 border-white/10 text-slate-300'
+                }`}
+              >
+                Sobre el texto
+              </button>
+              <button
+                type="button"
+                onClick={() => setDefaultLayer('under-text')}
+                className={`min-h-[36px] px-3 rounded-xl text-xs font-bold border transition-colors ${
+                  defaultLayer === 'under-text'
+                    ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                    : 'bg-white/5 border-white/10 text-slate-300'
+                }`}
+              >
+                Bajo el texto
+              </button>
+            </div>
+          </div>
 
           <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
             <input

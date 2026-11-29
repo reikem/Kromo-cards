@@ -406,6 +406,10 @@ export function getCurrentGoogleUser(): User | null {
   return auth.currentUser;
 }
 
+export function hasActiveGoogleSession(): boolean {
+  return Boolean(auth.currentUser || cachedAccessToken);
+}
+
 export async function signOutGoogleDrive(): Promise<void> {
   const tokenToRevoke = cachedAccessToken;
   cachedAccessToken = null;

@@ -98,6 +98,7 @@ import {
   syncSingleCreationToFanCardStudio,
 } from './utils/googleDriveAuth';
 import { soundEngine } from './utils/soundEngine';
+import { BUILTIN_IMAGE_FILTERS, mergeBuiltinImageFilters } from './utils/imageFilters';
 
 type AppTab =
   | 'vault'
@@ -462,13 +463,19 @@ export default function App() {
   const handleGoogleSignOutFlow = useCallback(async () => {
     await signOutGoogleDrive();
     setHasGoogleSession(false);
+    setShowVaultSettings(false);
+    setShowDriveExportConfirm(false);
     setActiveUserId('user-sofia');
     showToast('Sesión de Google cerrada.');
   }, [showToast]);
 
   useEffect(() => {
-    if (!hasGoogleSession && isGoogleGatedTab(activeTab)) {
-      setActiveTab('vault');
+    if (!hasGoogleSession) {
+      setShowVaultSettings(false);
+      setShowDriveExportConfirm(false);
+      if (isGoogleGatedTab(activeTab)) {
+        setActiveTab('vault');
+      }
     }
   }, [hasGoogleSession, activeTab, isGoogleGatedTab]);
 
@@ -502,10 +509,7 @@ export default function App() {
           cards: Array.isArray(payload.cards) ? payload.cards : [],
           albums: Array.isArray(payload.albums) ? payload.albums : [],
           banners: Array.isArray(payload.banners) ? payload.banners : [],
-          filters:
-            Array.isArray(payload.filters) && payload.filters.length > 0
-              ? payload.filters
-              : [DEFAULT_OFFLINE_FILTER],
+          filters: mergeBuiltinImageFilters(payload.filters),
           stickers: Array.isArray(payload.stickers) ? payload.stickers : [],
           textures: Array.isArray(payload.textures) ? payload.textures : [],
           frames: Array.isArray(payload.frames) ? payload.frames : [],
@@ -544,10 +548,7 @@ export default function App() {
             cards: Array.isArray(cached.cards) ? cached.cards : favs,
             albums: Array.isArray(cached.albums) ? cached.albums : [],
             banners: Array.isArray(cached.banners) ? cached.banners : [],
-            filters:
-              Array.isArray(cached.filters) && cached.filters.length > 0
-                ? cached.filters
-                : [DEFAULT_OFFLINE_FILTER],
+            filters: mergeBuiltinImageFilters(cached.filters),
             stickers: Array.isArray(cached.stickers) ? cached.stickers : [],
             textures: Array.isArray(cached.textures) ? cached.textures : [],
             frames: Array.isArray(cached.frames) ? cached.frames : [],
@@ -562,7 +563,7 @@ export default function App() {
             cards: favs,
             albums: [],
             banners: [],
-            filters: [DEFAULT_OFFLINE_FILTER],
+            filters: [...BUILTIN_IMAGE_FILTERS],
             stickers: [],
             textures: [],
             frames: [],
@@ -1721,9 +1722,9 @@ export default function App() {
               ))}
           </nav>
 
-          {/* Zone 3: Google User + Top Alerts + Primary QR Scanner */}
+          {/* Zone 3: Google User + Eclipse + Top Alerts + Primary QR Scanner */}
           <div className="flex items-center gap-2 shrink-0">
-            {hasGoogleSession ? (
+            {hasGoogleSession && (
               <button
                 type="button"
                 onClick={() => setActiveTab('profile')}
@@ -1747,36 +1748,6 @@ export default function App() {
                 )}
                 <span className="hidden xl:inline max-w-[100px] truncate">
                   {currentUser.displayName.split(' ')[0]}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={googleAuthBusy}
-                onClick={() => void handleGoogleSignInFlow(false)}
-                title="Iniciar sesión con Google y generar tu usuario"
-                className="min-h-[38px] px-2.5 lg:px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-[#1F1F1F] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
-              >
-                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
-                  <path
-                    fill="#EA4335"
-                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                  />
-                  <path
-                    fill="#4285F4"
-                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                  />
-                </svg>
-                <span className="hidden lg:inline">
-                  {googleAuthBusy ? 'Conectando...' : 'Entrar'}
                 </span>
               </button>
             )}
@@ -1908,7 +1879,7 @@ export default function App() {
                     className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-2 whitespace-nowrap"
                   >
                     <Printer className="w-4 h-4 shrink-0 text-amber-300" />
-                    <span>Imprimir A4</span>
+                    <span>Exportar para Imprimir</span>
                   </button>
 
                   <button
@@ -1924,24 +1895,26 @@ export default function App() {
                     <span>Ambiente</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowVaultSettings((v) => !v)}
-                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                      showVaultSettings || autoDriveBackup
-                        ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
-                        : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
-                    }`}
-                  >
-                    <Settings className="w-4 h-4 shrink-0 text-emerald-300" />
-                    <span>Config. Bóveda</span>
-                  </button>
+                  {hasGoogleSession && (
+                    <button
+                      type="button"
+                      onClick={() => setShowVaultSettings((v) => !v)}
+                      className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                        showVaultSettings || autoDriveBackup
+                          ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
+                          : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      <Settings className="w-4 h-4 shrink-0 text-emerald-300" />
+                      <span>Config. Bóveda</span>
+                    </button>
+                  )}
 
                   <PWAInstallButton />
                 </div>
               </section>
 
-              {showVaultSettings && (
+              {hasGoogleSession && showVaultSettings && (
                 <section className="rounded-3xl bg-[#131622] border border-emerald-400/25 p-5 md:p-6 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
@@ -2265,9 +2238,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => setInspectedCard(card)}
-                                className={`min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5 ${
-                                  !isMine && !hasGoogleSession ? 'col-span-2' : ''
-                                }`}
+                                className="min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                               >
                                 <Compass className="w-3.5 h-3.5 text-sky-400" />
                                 <span>Girar 3D</span>
@@ -2297,7 +2268,19 @@ export default function App() {
                                   <Repeat className="w-3.5 h-3.5" />
                                   <span>Trueque</span>
                                 </button>
-                              ) : null}
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPrintSheetCard(card);
+                                    setShowPrintModal(true);
+                                  }}
+                                  className="min-h-[40px] rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-200 flex items-center justify-center gap-1.5"
+                                >
+                                  <Printer className="w-3.5 h-3.5 text-amber-300" />
+                                  <span>Imprimir</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         </motion.article>
@@ -2336,6 +2319,7 @@ export default function App() {
                 newStickerIds={newStickerIds}
                 initialTab={studioInitialTab}
                 editingCard={editingCard}
+                hasGoogleSession={hasGoogleSession}
                 onSaveCard={handleSaveCard}
                 onCreateFilter={handleCreateFilter}
                 onCreateTexture={handleCreateTexture}
@@ -2347,6 +2331,10 @@ export default function App() {
                   });
                   setReturnToStudioAfterSticker(true);
                   setActiveTab('sticker-studio');
+                }}
+                onOpenPrint={(cardDraft) => {
+                  setPrintSheetCard(cardDraft);
+                  setShowPrintModal(true);
                 }}
                 onNotifyToast={showToast}
               />
@@ -2510,7 +2498,7 @@ export default function App() {
                 onCreateSticker={handleCreateSticker}
                 onCreateAndAttachToCard={
                   returnToStudioAfterSticker && editingCard
-                    ? async (stickerPayload) => {
+                    ? async (stickerPayload, options) => {
                         const created = await handleCreateSticker(stickerPayload);
                         setEditingCard((prev) =>
                           prev
@@ -2530,6 +2518,7 @@ export default function App() {
                                     rotation: 0,
                                     bgColor: created.bgColor,
                                     textColor: created.textColor,
+                                    layer: options?.layer || 'over-text',
                                   },
                                 ],
                               }
@@ -2738,6 +2727,7 @@ export default function App() {
           textures={data.textures || []}
           newStickerIds={newStickerIds}
           isFavorite={favoriteIds.has(inspectedCard.id)}
+          hasGoogleSession={hasGoogleSession}
           onToggleFavorite={(card) => {
             void toggleOfflineFavorite(card);
           }}

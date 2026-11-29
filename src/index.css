@@ -242,6 +242,271 @@
     radial-gradient(circle at 38% 78%, rgba(250, 204, 21, 0.85) 2px, transparent 3px);
 }
 
+/* === Acabados Metálicos y Holográficos para Textos === */
+.text-finish-oro {
+  background-image: linear-gradient(
+    135deg,
+    #b47812 0%,
+    #fde68a 26%,
+    #fff7d6 48%,
+    #eab308 70%,
+    #a16207 100%
+  );
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  animation: holoShimmer 5s ease infinite;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
+}
+
+.text-finish-plata {
+  background-image: linear-gradient(
+    135deg,
+    #64748b 0%,
+    #f8fafc 28%,
+    #e2e8f0 50%,
+    #94a3b8 74%,
+    #f1f5f9 100%
+  );
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  animation: holoShimmer 5.5s ease infinite;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
+}
+
+.text-finish-holografico {
+  background-image: linear-gradient(
+    120deg,
+    #38bdf8 0%,
+    #e879f9 25%,
+    #facc15 50%,
+    #34d399 75%,
+    #38bdf8 100%
+  );
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  animation: holoShimmer 3.6s linear infinite;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+}
+
+/* === Marcos Animados FC Founders & Gala === */
+@keyframes fcPrismSweep {
+  0% {
+    background-position: 0% 50%;
+    filter: saturate(1);
+  }
+  50% {
+    background-position: 100% 50%;
+    filter: saturate(1.22);
+  }
+  100% {
+    background-position: 0% 50%;
+    filter: saturate(1);
+  }
+}
+
+@keyframes fcLightningPulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.45), inset 0 0 18px rgba(192, 132, 252, 0.35);
+  }
+  46% {
+    box-shadow: 0 0 26px rgba(34, 211, 238, 0.72), inset 0 0 24px rgba(56, 189, 248, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 38px rgba(250, 204, 21, 0.9), inset 0 0 32px rgba(255, 255, 255, 0.75);
+  }
+  55% {
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.55), inset 0 0 16px rgba(192, 132, 252, 0.38);
+  }
+}
+
+@keyframes fcFlameFlow {
+  0%, 100% {
+    background-position: 0% 100%;
+    box-shadow: 0 0 24px rgba(249, 115, 22, 0.52);
+  }
+  50% {
+    background-position: 100% 0%;
+    box-shadow: 0 0 36px rgba(244, 63, 94, 0.8);
+  }
+}
+
+.fc-toty-frame {
+  background: linear-gradient(135deg, #071952 0%, #1d4ed8 28%, #fde68a 50%, #2563eb 72%, #091338 100%);
+  background-size: 240% 240%;
+  animation: fcPrismSweep 4.8s ease infinite;
+}
+
+.fc-utoty-frame {
+  background: linear-gradient(135deg, #78350f 0%, #fbbf24 25%, #fffbeb 48%, #38bdf8 68%, #d97706 88%, #451a03 100%);
+  background-size: 250% 250%;
+  animation: fcPrismSweep 4.2s ease infinite;
+}
+
+.fc-icon-frame {
+  background: linear-gradient(135deg, #e2e8f0 0%, #ffffff 30%, #f3d57c 54%, #cbd5e1 78%, #fef3c7 100%);
+  background-size: 220% 220%;
+  animation: fcPrismSweep 5.6s ease infinite;
+}
+
+.fc-record-breaker-frame {
+  background: linear-gradient(135deg, #3b0764 0%, #db2777 32%, #38bdf8 62%, #7c3aed 88%, #0f172a 100%);
+  background-size: 260% 260%;
+  animation: fcPrismSweep 3.8s ease infinite;
+}
+
+.fc-thunder-frame {
+  background: linear-gradient(135deg, #082f49 0%, #0ea5e9 34%, #facc15 50%, #6366f1 72%, #020617 100%);
+  background-size: 240% 240%;
+  animation: fcPrismSweep 3.4s ease infinite, fcLightningPulse 2.8s ease-in-out infinite;
+}
+
+.fc-plasma-fire-frame {
+  background: linear-gradient(135deg, #450a0a 0%, #ef4444 30%, #f97316 55%, #fde047 76%, #7f1d1d 100%);
+  background-size: 240% 240%;
+  animation: fcFlameFlow 3.5s ease-in-out infinite;
+}
+
+.fireworks-gala-frame {
+  background: linear-gradient(135deg, #090d1e 0%, #312e81 30%, #ec4899 54%, #f59e0b 78%, #090d1e 100%);
+  background-size: 240% 240%;
+  animation: fcPrismSweep 4.4s ease infinite;
+}
+
+/* === Fuegos Artificiales CSS (Técnica multi-gradiente radial + keyframes) === */
+@keyframes fireworkBurst {
+  0% {
+    transform: translate(-50%, 60%) scale(0.18);
+    width: 0.45rem;
+    opacity: 1;
+  }
+  28% {
+    transform: translate(-50%, 0%) scale(0.35);
+    width: 0.55rem;
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    width: 14rem;
+    opacity: 0;
+    transform: translate(-50%, -8%) scale(1.08);
+  }
+}
+
+.fireworks-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.firework-burst,
+.firework-burst::before,
+.firework-burst::after {
+  --fw-c1: #fde047;
+  --fw-c2: #38bdf8;
+  --fw-c3: #f472b6;
+  --fw-c4: #34d399;
+  --fw-c5: #fb923c;
+  --fw-c6: #ffffff;
+  --fw-initial-size: 0.45rem;
+  --fw-particle-size: 0.24rem;
+  content: "";
+  position: absolute;
+  top: var(--fw-y, 35%);
+  left: var(--fw-x, 50%);
+  width: var(--fw-initial-size);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(circle, var(--fw-c1) var(--fw-particle-size), transparent 0) 50% 0%,
+    radial-gradient(circle, var(--fw-c2) var(--fw-particle-size), transparent 0) 100% 50%,
+    radial-gradient(circle, var(--fw-c3) var(--fw-particle-size), transparent 0) 50% 100%,
+    radial-gradient(circle, var(--fw-c4) var(--fw-particle-size), transparent 0) 0% 50%,
+    radial-gradient(circle, var(--fw-c5) var(--fw-particle-size), transparent 0) 80% 90%,
+    radial-gradient(circle, var(--fw-c6) var(--fw-particle-size), transparent 0) 95% 90%,
+    radial-gradient(circle, var(--fw-c1) var(--fw-particle-size), transparent 0) 90% 70%,
+    radial-gradient(circle, var(--fw-c2) var(--fw-particle-size), transparent 0) 100% 60%,
+    radial-gradient(circle, var(--fw-c3) var(--fw-particle-size), transparent 0) 55% 80%,
+    radial-gradient(circle, var(--fw-c4) var(--fw-particle-size), transparent 0) 70% 77%,
+    radial-gradient(circle, var(--fw-c5) var(--fw-particle-size), transparent 0) 22% 90%,
+    radial-gradient(circle, var(--fw-c6) var(--fw-particle-size), transparent 0) 45% 90%,
+    radial-gradient(circle, var(--fw-c1) var(--fw-particle-size), transparent 0) 33% 70%,
+    radial-gradient(circle, var(--fw-c2) var(--fw-particle-size), transparent 0) 10% 60%,
+    radial-gradient(circle, var(--fw-c3) var(--fw-particle-size), transparent 0) 31% 80%,
+    radial-gradient(circle, var(--fw-c4) var(--fw-particle-size), transparent 0) 28% 77%,
+    radial-gradient(circle, var(--fw-c5) var(--fw-particle-size), transparent 0) 13% 72%,
+    radial-gradient(circle, var(--fw-c6) var(--fw-particle-size), transparent 0) 80% 10%,
+    radial-gradient(circle, var(--fw-c1) var(--fw-particle-size), transparent 0) 95% 14%,
+    radial-gradient(circle, var(--fw-c2) var(--fw-particle-size), transparent 0) 90% 23%,
+    radial-gradient(circle, var(--fw-c3) var(--fw-particle-size), transparent 0) 100% 43%,
+    radial-gradient(circle, var(--fw-c4) var(--fw-particle-size), transparent 0) 85% 27%,
+    radial-gradient(circle, var(--fw-c5) var(--fw-particle-size), transparent 0) 77% 37%,
+    radial-gradient(circle, var(--fw-c6) var(--fw-particle-size), transparent 0) 60% 7%,
+    radial-gradient(circle, var(--fw-c1) var(--fw-particle-size), transparent 0) 22% 14%,
+    radial-gradient(circle, var(--fw-c2) var(--fw-particle-size), transparent 0) 45% 20%,
+    radial-gradient(circle, var(--fw-c3) var(--fw-particle-size), transparent 0) 33% 34%,
+    radial-gradient(circle, var(--fw-c4) var(--fw-particle-size), transparent 0) 10% 29%,
+    radial-gradient(circle, var(--fw-c5) var(--fw-particle-size), transparent 0) 31% 37%,
+    radial-gradient(circle, var(--fw-c6) var(--fw-particle-size), transparent 0) 28% 7%,
+    radial-gradient(circle, var(--fw-c1) var(--fw-particle-size), transparent 0) 13% 42%;
+  background-size: 0.45rem 0.45rem;
+  background-repeat: no-repeat;
+  animation: fireworkBurst 2.4s ease-out infinite;
+  animation-delay: var(--fw-delay, 0s);
+}
+
+.firework-burst::before {
+  --fw-x: 50%;
+  --fw-y: 50%;
+  transform: translate(-50%, -50%) rotate(40deg) scale(1.15);
+  animation-delay: calc(var(--fw-delay, 0s) + 0.08s);
+}
+
+.firework-burst::after {
+  --fw-x: 50%;
+  --fw-y: 50%;
+  transform: translate(-50%, -50%) rotate(-37deg) scale(0.92);
+  animation-delay: calc(var(--fw-delay, 0s) + 0.16s);
+}
+
+/* === Overlays Animados Inspirados en FC Founders === */
+.effect-fc-lightning {
+  background-image:
+    linear-gradient(118deg, transparent 36%, rgba(56, 189, 248, 0.55) 48%, rgba(255, 255, 255, 0.85) 50%, rgba(192, 132, 252, 0.45) 52%, transparent 64%),
+    radial-gradient(circle at 20% 22%, rgba(56, 189, 248, 0.35), transparent 45%),
+    radial-gradient(circle at 80% 78%, rgba(250, 204, 21, 0.28), transparent 45%);
+  background-size: 240% 240%;
+  animation: fcPrismSweep 2.6s linear infinite;
+}
+
+.effect-fc-toty-crystals {
+  background-image:
+    conic-gradient(from 45deg at 25% 25%, rgba(56, 189, 248, 0.35), transparent 60deg, rgba(253, 224, 71, 0.35) 120deg, transparent 220deg),
+    conic-gradient(from 200deg at 78% 72%, rgba(29, 78, 216, 0.38), transparent 70deg, rgba(255, 255, 255, 0.32) 130deg, transparent 250deg);
+  background-size: 160% 160%;
+  animation: fcPrismSweep 5s ease infinite;
+}
+
+.effect-fc-flame-aura {
+  background-image:
+    radial-gradient(ellipse at 50% 92%, rgba(249, 115, 22, 0.52), transparent 62%),
+    radial-gradient(ellipse at 18% 75%, rgba(239, 68, 68, 0.42), transparent 55%),
+    radial-gradient(ellipse at 82% 72%, rgba(250, 204, 21, 0.35), transparent 52%);
+  background-size: 180% 180%;
+  animation: fcFlameFlow 3.2s ease-in-out infinite;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -257,16 +522,19 @@
   border-radius: 9999px;
 }
 
-/* Print Styles for Pliego A4 */
+/* Print Styles for Pliego A4 & Concert Tickets */
 @media print {
   body * {
     visibility: hidden !important;
   }
   #a4-print-sheet,
-  #a4-print-sheet * {
+  #a4-print-sheet *,
+  #concert-ticket-print-sheet,
+  #concert-ticket-print-sheet * {
     visibility: visible !important;
   }
-  #a4-print-sheet {
+  #a4-print-sheet,
+  #concert-ticket-print-sheet {
     position: fixed !important;
     inset: 0 !important;
     width: 210mm !important;
@@ -281,7 +549,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .holo-foil-animated {
+  .holo-foil-animated,
+  .text-finish-oro,
+  .text-finish-plata,
+  .text-finish-holografico,
+  .fc-toty-frame,
+  .fc-utoty-frame,
+  .fc-icon-frame,
+  .fc-record-breaker-frame,
+  .fc-thunder-frame,
+  .fc-plasma-fire-frame,
+  .fireworks-gala-frame,
+  .firework-burst,
+  .firework-burst::before,
+  .firework-burst::after,
+  .effect-fc-lightning,
+  .effect-fc-toty-crystals,
+  .effect-fc-flame-aura {
     animation: none;
   }
 }

@@ -46,6 +46,7 @@ import {
   generateLinkQRDataUrl,
   normalizeExternalUrl,
 } from '../utils/mediaLinks';
+import { hasActiveGoogleSession, subscribeDriveAuthState } from '../utils/googleDriveAuth';
 import { soundEngine } from '../utils/soundEngine';
 import { Card3D } from './Card3D';
 import { exportTextureImageAsPng } from './CustomTextureStudio';
@@ -58,6 +59,7 @@ interface Inspector3DModalProps {
   textures?: CustomTexture[];
   newStickerIds?: string[];
   isFavorite?: boolean;
+  hasGoogleSession?: boolean;
   onToggleFavorite?: (card: Photocard) => void;
   onClose: () => void;
   onUpdateCardEffects?: (cardId: string, patch: Partial<Photocard>) => void;
@@ -101,6 +103,7 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
   textures = [],
   newStickerIds = [],
   isFavorite = false,
+  hasGoogleSession,
   onToggleFavorite,
   onClose,
   onUpdateCardEffects,
@@ -108,6 +111,21 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
   onProposeTrade,
   onNotifyToast,
 }) => {
+  const [driveSessionReady, setDriveSessionReady] = useState<boolean>(() =>
+    hasGoogleSession ?? hasActiveGoogleSession()
+  );
+
+  useEffect(() => {
+    if (typeof hasGoogleSession === 'boolean') {
+      setDriveSessionReady(hasGoogleSession);
+      return;
+    }
+    const sync = () => setDriveSessionReady(hasActiveGoogleSession());
+    sync();
+    return subscribeDriveAuthState(sync);
+  }, [hasGoogleSession]);
+
+  const showGoogleDriveUi = hasGoogleSession ?? driveSessionReady;
   const [rotateY, setRotateY] = useState(0);
   const [rotateX, setRotateX] = useState(0);
   const [autoSpin, setAutoSpin] = useState(false);
@@ -661,49 +679,118 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
                   </div>
 
                   {placedStickers.length > 0 && (
-                    <div className="space-y-1.5 pt-2 border-t border-white/10 max-h-36 overflow-y-auto">
+                    <div className="space-y-2 pt-2 border-t border-white/10 max-h-52 overflow-y-auto">
                       <div className="text-[11px] text-slate-400">
-                        Stickers en la carta ({placedStickers.length}) · Arrástralos sobre la foto 3D
+                        Stickers en la carta ({placedStickers.length}) · Arrástralos por toda la carta o ponlos bajo el texto
                       </div>
-                      {placedStickers.map((ps) => (
-                        <div
-                          key={ps.id}
-                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D14] border border-white/10"
-                        >
-                          <span className="text-xs text-white truncate">{ps.name}</span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <input
-                              type="range"
-                              min={0.6}
-                              max={2}
-                              step={0.1}
-                              value={ps.scale}
-                              onChange={(e) => {
-                                const scale = Number(e.target.value);
-                                const next = placedStickers.map((item) =>
-                                  item.id === ps.id ? { ...item, scale } : item
-                                );
-                                persistStickers(next, false);
-                              }}
-                              aria-label={`Escala de ${ps.name}`}
-                              className="w-16 accent-sky-400"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                persistStickers(
-                                  placedStickers.filter((item) => item.id !== ps.id),
-                                  true
-                                )
-                              }
-                              aria-label={`Eliminar ${ps.name}`}
-                              className="p-1 text-rose-400 hover:text-rose-300"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                      {placedStickers.map((ps) => {
+                        const isUnderText = ps.layer === 'under-text';
+                        return (
+                          <div
+                            key={ps.id}
+                            className="space-y-1.5 px-2.5 py-2 rounded-xl bg-[#0B0D14] border border-white/10"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs text-white truncate">{ps.name}</span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = placedStickers.map((item) =>
+                                      item.id === ps.id
+                                        ? {
+                                            ...item,
+                                            layer: (isUnderText ? 'over-text' : 'under-text') as
+                                              | 'over-text'
+                                              | 'under-text',
+                                          }
+                                        : item
+                                    );
+                                    persistStickers(next, true);
+                                  }}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                                    isUnderText
+                                      ? 'bg-amber-400/20 border-amber-400/50 text-amber-200'
+                                      : 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                                  }`}
+                                >
+                                  {isUnderText ? 'Bajo texto' : 'Sobre texto'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    persistStickers(
+                                      placedStickers.filter((item) => item.id !== ps.id),
+                                      true
+                                    )
+                                  }
+                                  aria-label={`Eliminar ${ps.name}`}
+                                  className="p-1 text-rose-400 hover:text-rose-300"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 items-center text-[10px] text-slate-400">
+                              <label className="flex items-center gap-1">
+                                <span>X</span>
+                                <input
+                                  type="range"
+                                  min={4}
+                                  max={96}
+                                  step={1}
+                                  value={ps.x}
+                                  onChange={(e) => {
+                                    const x = Number(e.target.value);
+                                    const next = placedStickers.map((item) =>
+                                      item.id === ps.id ? { ...item, x } : item
+                                    );
+                                    persistStickers(next, false);
+                                  }}
+                                  className="w-full accent-emerald-400"
+                                />
+                              </label>
+                              <label className="flex items-center gap-1">
+                                <span>Y</span>
+                                <input
+                                  type="range"
+                                  min={4}
+                                  max={96}
+                                  step={1}
+                                  value={ps.y}
+                                  onChange={(e) => {
+                                    const y = Number(e.target.value);
+                                    const next = placedStickers.map((item) =>
+                                      item.id === ps.id ? { ...item, y } : item
+                                    );
+                                    persistStickers(next, false);
+                                  }}
+                                  className="w-full accent-emerald-400"
+                                />
+                              </label>
+                              <label className="flex items-center gap-1">
+                                <span>Tam</span>
+                                <input
+                                  type="range"
+                                  min={0.6}
+                                  max={2}
+                                  step={0.1}
+                                  value={ps.scale}
+                                  onChange={(e) => {
+                                    const scale = Number(e.target.value);
+                                    const next = placedStickers.map((item) =>
+                                      item.id === ps.id ? { ...item, scale } : item
+                                    );
+                                    persistStickers(next, false);
+                                  }}
+                                  aria-label={`Escala de ${ps.name}`}
+                                  className="w-full accent-sky-400"
+                                />
+                              </label>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1053,7 +1140,7 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
                                 {tex.name}
                               </div>
                             </button>
-                            <div className="grid grid-cols-2 gap-1 px-1 pb-1">
+                            <div className={`grid gap-1 px-1 pb-1 ${showGoogleDriveUi ? 'grid-cols-2' : 'grid-cols-1'}`}>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1065,14 +1152,16 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
                                 <Download className="w-2.5 h-2.5" />
                                 <span>PNG</span>
                               </button>
-                              <DriveExportButton
-                                compact
-                                source={tex.imageUrl}
-                                fileNameBase={`textura-${tex.name}`}
-                                description={`Textura "${tex.name}" de Kromacard`}
-                                label="Drive"
-                                onNotifyToast={onNotifyToast}
-                              />
+                              {showGoogleDriveUi && (
+                                <DriveExportButton
+                                  compact
+                                  source={tex.imageUrl}
+                                  fileNameBase={`textura-${tex.name}`}
+                                  description={`Textura "${tex.name}" de Kromacard`}
+                                  label="Drive"
+                                  onNotifyToast={onNotifyToast}
+                                />
+                              )}
                             </div>
                           </div>
                         );
@@ -1238,18 +1327,20 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
                 <Music className="w-4 h-4 text-amber-400" />
                 <span>{downloadingSide === 'back' ? 'Generando...' : 'Descargar Reverso + QR'}</span>
               </button>
-              <DriveExportButton
-                source={() =>
-                  Math.abs(rotateY % 360) > 90 && Math.abs(rotateY % 360) < 270
-                    ? renderCardBackDataUrl(previewCard)
-                    : renderCardFrontDataUrl(previewCard)
-                }
-                fileNameBase={`${card.serialCode}-${Math.abs(rotateY % 360) > 90 && Math.abs(rotateY % 360) < 270 ? 'reverso' : 'anverso'}`}
-                description={`Photocard "${titleDraft}" (${card.serialCode}) exportada desde Kromacard 3D`}
-                label="Guardar Card en Drive"
-                className="min-h-[46px] px-4 rounded-xl bg-white text-slate-950 hover:bg-slate-100 text-sm font-bold flex items-center justify-center gap-2 transition-colors sm:col-span-2"
-                onNotifyToast={onNotifyToast}
-              />
+              {showGoogleDriveUi && (
+                <DriveExportButton
+                  source={() =>
+                    Math.abs(rotateY % 360) > 90 && Math.abs(rotateY % 360) < 270
+                      ? renderCardBackDataUrl(previewCard)
+                      : renderCardFrontDataUrl(previewCard)
+                  }
+                  fileNameBase={`${card.serialCode}-${Math.abs(rotateY % 360) > 90 && Math.abs(rotateY % 360) < 270 ? 'reverso' : 'anverso'}`}
+                  description={`Photocard "${titleDraft}" (${card.serialCode}) exportada desde Kromacard 3D`}
+                  label="Guardar Card en Drive"
+                  className="min-h-[46px] px-4 rounded-xl bg-white text-slate-950 hover:bg-slate-100 text-sm font-bold flex items-center justify-center gap-2 transition-colors sm:col-span-2"
+                  onNotifyToast={onNotifyToast}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => onOpenPrint(previewCard)}
@@ -1264,7 +1355,7 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
                 className="min-h-[44px] px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <Share2 className="w-4 h-4" />
-                <span>Compartir en Redes</span>
+                <span>Enviar (Correo / WhatsApp / Redes)</span>
               </button>
               <button
                 type="button"

@@ -95,7 +95,11 @@ export const Card3D: React.FC<Card3DProps> = ({
     const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
 
     if (draggingStickerId && onStickerDrag) {
-      onStickerDrag(draggingStickerId, Math.round(px * 84 + 8), Math.round(py * 80 + 10));
+      onStickerDrag(
+        draggingStickerId,
+        Math.max(4, Math.min(96, Math.round(px * 92 + 4))),
+        Math.max(4, Math.min(96, Math.round(py * 92 + 4)))
+      );
       return;
     }
 
@@ -151,6 +155,27 @@ export const Card3D: React.FC<Card3DProps> = ({
     }
     if (card.frameStyle === 'liquid-chrome') {
       return 'liquid-chrome-gradient holo-foil-animated';
+    }
+    if (card.frameStyle === 'fc-toty') {
+      return 'fc-toty-frame';
+    }
+    if (card.frameStyle === 'fc-utoty') {
+      return 'fc-utoty-frame';
+    }
+    if (card.frameStyle === 'fc-icon') {
+      return 'fc-icon-frame';
+    }
+    if (card.frameStyle === 'fc-record-breaker') {
+      return 'fc-record-breaker-frame';
+    }
+    if (card.frameStyle === 'fc-thunder') {
+      return 'fc-thunder-frame';
+    }
+    if (card.frameStyle === 'fc-plasma-fire') {
+      return 'fc-plasma-fire-frame';
+    }
+    if (card.frameStyle === 'fireworks-gala') {
+      return 'fireworks-gala-frame';
     }
     return '';
   })();
@@ -228,11 +253,75 @@ export const Card3D: React.FC<Card3DProps> = ({
       const rect = el.getBoundingClientRect();
       const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
       const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-      onStickerDrop(payload, Math.round(px * 84 + 8), Math.round(py * 80 + 10));
+      onStickerDrop(
+        payload,
+        Math.max(4, Math.min(96, Math.round(px * 92 + 4))),
+        Math.max(4, Math.min(96, Math.round(py * 92 + 4)))
+      );
     } catch {
       // ignore invalid drag payload
     }
   };
+
+  const textFinish = card.textFinish || 'solid';
+  const textFinishClass =
+    textFinish === 'oro'
+      ? 'text-finish-oro'
+      : textFinish === 'plata'
+        ? 'text-finish-plata'
+        : textFinish === 'holografico'
+          ? 'text-finish-holografico'
+          : '';
+  const customTextColor =
+    textFinish === 'solid' && card.textColor ? card.textColor : undefined;
+  const underTextStickers = card.stickers.filter((s) => s.layer === 'under-text');
+  const overTextStickers = card.stickers.filter((s) => s.layer !== 'under-text');
+
+  const renderStickerNode = (
+    stk: Photocard['stickers'][number],
+    zClass: string
+  ) => (
+    <div
+      key={stk.id}
+      onPointerDown={(e) => {
+        if (onStickerDrag) {
+          e.stopPropagation();
+          setDraggingStickerId(stk.id);
+        }
+      }}
+      style={{
+        left: `${stk.x}%`,
+        top: `${stk.y}%`,
+        transform: `translate(-50%, -50%) scale(${stk.scale}) rotate(${stk.rotation}deg)`,
+      }}
+      className={`absolute ${zClass} select-none ${
+        onStickerDrag ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
+      }`}
+    >
+      {stk.isImage ? (
+        <img
+          src={stk.content}
+          alt={stk.name}
+          referrerPolicy="no-referrer"
+          className="w-11 h-11 object-contain drop-shadow-md"
+        />
+      ) : stk.content.length <= 2 ? (
+        <span className="text-2xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
+          {stk.content}
+        </span>
+      ) : (
+        <span
+          className="px-2 py-0.5 rounded-md text-[10px] font-display font-bold tracking-wide shadow-md"
+          style={{
+            backgroundColor: stk.bgColor || '#F59E0B',
+            color: stk.textColor || '#0B0D14',
+          }}
+        >
+          {stk.content}
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -274,54 +363,188 @@ export const Card3D: React.FC<Card3DProps> = ({
             }}
           >
             {/* Photo Viewport */}
-            <div
-              className={`relative flex-1 overflow-hidden bg-slate-900 ${
-                frameLayout.photoClipPath ? '' : isPolaroid ? 'rounded-[8px]' : 'rounded-[12px]'
-              }`}
-              style={
-                frameLayout.photoClipPath ? { clipPath: frameLayout.photoClipPath } : undefined
-              }
-            >
-              {!imgError ? (
-                <img
-                  src={card.photoUrl}
-                  alt={card.title}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgError(true)}
-                  className="w-full h-full object-cover"
+            <div className="relative flex-1">
+              <div
+                className={`absolute inset-0 z-[1] overflow-hidden bg-slate-900 ${
+                  frameLayout.photoClipPath ? '' : isPolaroid ? 'rounded-[8px]' : 'rounded-[12px]'
+                }`}
+                style={
+                  frameLayout.photoClipPath ? { clipPath: frameLayout.photoClipPath } : undefined
+                }
+              >
+                {!imgError ? (
+                  <img
+                    src={card.photoUrl}
+                    alt={card.title}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgError(true)}
+                    className="w-full h-full object-cover"
+                    style={{
+                      filter: buildFilterCss(card.filterSnapshot),
+                      objectPosition: frameLayout.photoObjectPosition,
+                    }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950 p-4 text-center">
+                    <span className="text-3xl mb-2">{card.countryFlag}</span>
+                    <span className="text-xs font-medium text-slate-300 line-clamp-2">
+                      {card.title}
+                    </span>
+                  </div>
+                )}
+
+                {/* Legibility Gradient Scrim */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/25 pointer-events-none z-[2]" />
+
+                {/* Dynamic Texture & High-Res Holographic Foil Overlay */}
+                {holoOverlayUrl ? (
+                  <img
+                    src={holoOverlayUrl}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 z-[4] w-full h-full object-cover pointer-events-none mix-blend-screen transition-transform duration-150 ease-out"
+                    style={{
+                      opacity: Math.max(0.18, shineOpacity * 0.85),
+                      transform: `scale(1.08) translate(${((pointerTilt.gx - 50) * 0.16).toFixed(1)}px, ${((pointerTilt.gy - 50) * 0.16).toFixed(1)}px)`,
+                    }}
+                  />
+                ) : (
+                  card.texture !== 'none' && (
+                    <div
+                      className={`absolute inset-0 z-[4] pointer-events-none ${textureClass}`}
+                      style={{ opacity: shineOpacity * 0.55 }}
+                    />
+                  )
+                )}
+                <div
+                  className="absolute inset-0 z-[5] pointer-events-none mix-blend-overlay"
                   style={{
-                    filter: buildFilterCss(card.filterSnapshot),
-                    objectPosition: frameLayout.photoObjectPosition,
+                    opacity: shineOpacity * 0.75,
+                    background: `radial-gradient(circle at ${pointerTilt.gx}% ${pointerTilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.18) 32%, transparent 70%)`,
                   }}
                 />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950 p-4 text-center">
-                  <span className="text-3xl mb-2">{card.countryFlag}</span>
-                  <span className="text-xs font-medium text-slate-300 line-clamp-2">
-                    {card.title}
-                  </span>
-                </div>
-              )}
 
-              {/* Legibility Gradient Scrim */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/25 pointer-events-none" />
+                {/* Additional Card Visual Effect Overlay */}
+                {card.cardEffect === 'sparkle-dust' && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-sparkle-dust mix-blend-screen opacity-90" />
+                )}
+                {card.cardEffect === 'prism-rays' && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-prism-rays mix-blend-screen opacity-85" />
+                )}
+                {card.cardEffect === 'aurora-glow' && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none aurora-foil-pattern mix-blend-screen opacity-75" />
+                )}
+                {card.cardEffect === 'scanlines-crt' && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-scanlines-crt opacity-70" />
+                )}
+                {card.cardEffect === 'vignette-noir' && (
+                  <div
+                    className="absolute inset-0 z-[6] pointer-events-none"
+                    style={{
+                      background:
+                        'radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.82) 100%)',
+                    }}
+                  />
+                )}
+                {card.cardEffect === 'cyber-glitch' && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-cyber-glitch mix-blend-screen opacity-85" />
+                )}
+                {card.cardEffect === 'rainbow-edge' && (
+                  <div
+                    className="absolute inset-0 z-[6] pointer-events-none rounded-[inherit]"
+                    style={{
+                      boxShadow:
+                        'inset 0 0 0 2px rgba(56,189,248,0.6), inset 0 0 18px rgba(232,121,249,0.55)',
+                    }}
+                  />
+                )}
+                {card.cardEffect === 'confetti-shimmer' && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-confetti-shimmer mix-blend-screen opacity-90" />
+                )}
+                {(card.cardEffect === 'fireworks' || card.frameStyle === 'fireworks-gala') && (
+                  <div className="fireworks-canvas z-[7]" aria-hidden="true">
+                    <span
+                      className="firework-burst"
+                      style={
+                        {
+                          '--fw-x': '24%',
+                          '--fw-y': '28%',
+                          '--fw-delay': '0s',
+                          '--fw-c1': '#fde047',
+                          '--fw-c2': '#38bdf8',
+                          '--fw-c3': '#f472b6',
+                        } as React.CSSProperties
+                      }
+                    />
+                    <span
+                      className="firework-burst"
+                      style={
+                        {
+                          '--fw-x': '76%',
+                          '--fw-y': '24%',
+                          '--fw-delay': '-0.9s',
+                          '--fw-c1': '#f472b6',
+                          '--fw-c2': '#fde047',
+                          '--fw-c3': '#34d399',
+                        } as React.CSSProperties
+                      }
+                    />
+                    <span
+                      className="firework-burst"
+                      style={
+                        {
+                          '--fw-x': '50%',
+                          '--fw-y': '46%',
+                          '--fw-delay': '-1.7s',
+                          '--fw-c1': '#38bdf8',
+                          '--fw-c2': '#fb923c',
+                          '--fw-c3': '#ffffff',
+                        } as React.CSSProperties
+                      }
+                    />
+                  </div>
+                )}
+                {(card.cardEffect === 'fc-lightning' || card.frameStyle === 'fc-thunder') && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-fc-lightning mix-blend-screen opacity-85" />
+                )}
+                {(card.cardEffect === 'fc-toty-crystals' || card.frameStyle === 'fc-toty' || card.frameStyle === 'fc-utoty') && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-fc-toty-crystals mix-blend-screen opacity-75" />
+                )}
+                {(card.cardEffect === 'fc-flame-aura' || card.frameStyle === 'fc-plasma-fire') && (
+                  <div className="absolute inset-0 z-[6] pointer-events-none effect-fc-flame-aura mix-blend-screen opacity-85" />
+                )}
+              </div>
 
               {/* Top-left OVR / Edition Badge (adapts inset to frame shape) */}
               <div
                 style={frameLayout.topLeftInset}
-                className={`absolute rounded-xl bg-[#0B0D14]/75 backdrop-blur-md border border-white/10 flex flex-col items-center leading-none ${
+                className={`absolute z-20 rounded-xl bg-[#0B0D14]/75 backdrop-blur-md border border-white/10 flex flex-col items-center leading-none ${
                   frameLayout.narrowShape || compact ? 'px-1.5 py-1' : 'px-2 py-1.5'
                 }`}
               >
                 <span
                   className={`font-display font-extrabold tabular-nums ${
                     compact || frameLayout.narrowShape ? 'text-sm' : 'text-xl'
-                  }`}
-                  style={{ color: card.frameStyle === 'gold' ? '#FDE68A' : card.primaryColor }}
+                  } ${textFinishClass}`}
+                  style={
+                    textFinishClass
+                      ? undefined
+                      : {
+                          color:
+                            customTextColor ||
+                            (card.frameStyle === 'gold' ? '#FDE68A' : card.primaryColor),
+                        }
+                  }
                 >
                   {card.ratingOrBadge}
                 </span>
-                <span className="text-[8px] font-bold tracking-wider text-slate-200 mt-0.5 max-w-[54px] truncate">
+                <span
+                  className={`text-[8px] font-bold tracking-wider mt-0.5 max-w-[54px] truncate ${
+                    textFinishClass || 'text-slate-200'
+                  }`}
+                  style={customTextColor ? { color: customTextColor } : undefined}
+                >
                   {card.categoryLabel}
                 </span>
                 <span className="text-[11px] mt-0.5">{card.countryFlag}</span>
@@ -330,9 +553,14 @@ export const Card3D: React.FC<Card3DProps> = ({
               {/* Top-right serial / celebration tag (adapts inset to frame shape) */}
               <div
                 style={frameLayout.topRightInset}
-                className="absolute text-right pointer-events-none flex flex-col items-end gap-0.5 max-w-[44%]"
+                className="absolute z-20 text-right pointer-events-none flex flex-col items-end gap-0.5 max-w-[44%]"
               >
-                <span className="font-mono-num text-[9px] font-semibold text-white/90 drop-shadow truncate max-w-full">
+                <span
+                  className={`font-mono-num text-[9px] font-semibold drop-shadow truncate max-w-full ${
+                    textFinishClass || 'text-white/90'
+                  }`}
+                  style={customTextColor ? { color: customTextColor } : undefined}
+                >
                   {card.serialCode}
                 </span>
                 {celebrationSpec && (
@@ -342,57 +570,17 @@ export const Card3D: React.FC<Card3DProps> = ({
                 )}
               </div>
 
-              {/* Placed Stickers */}
-              {card.stickers.map((stk) => (
-                <div
-                  key={stk.id}
-                  onPointerDown={(e) => {
-                    if (onStickerDrag) {
-                      e.stopPropagation();
-                      setDraggingStickerId(stk.id);
-                    }
-                  }}
-                  style={{
-                    left: `${stk.x}%`,
-                    top: `${stk.y}%`,
-                    transform: `translate(-50%, -50%) scale(${stk.scale}) rotate(${stk.rotation}deg)`,
-                  }}
-                  className={`absolute z-10 select-none ${onStickerDrag ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
-                >
-                  {stk.isImage ? (
-                    <img
-                      src={stk.content}
-                      alt={stk.name}
-                      referrerPolicy="no-referrer"
-                      className="w-11 h-11 object-contain drop-shadow-md"
-                    />
-                  ) : stk.content.length <= 2 ? (
-                    <span className="text-2xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
-                      {stk.content}
-                    </span>
-                  ) : (
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-display font-bold tracking-wide shadow-md"
-                      style={{
-                        backgroundColor: stk.bgColor || '#F59E0B',
-                        color: stk.textColor || '#0B0D14',
-                      }}
-                    >
-                      {stk.content}
-                    </span>
-                  )}
-                </div>
-              ))}
-
               {/* Title & Subtitle inside photo bottom (adapts alignment, width & line-clamp to frame) */}
               <div
                 style={frameLayout.bottomOverlayInset}
-                className={`absolute pointer-events-none ${
+                className={`absolute z-20 pointer-events-none ${
                   frameLayout.centerBottom ? 'text-center' : 'text-left'
                 }`}
               >
                 <h3
-                  className={`font-display font-bold text-white leading-tight line-clamp-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] ${
+                  className={`font-display font-bold leading-tight line-clamp-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] ${
+                    textFinishClass || 'text-white'
+                  } ${
                     compact || frameLayout.narrowShape
                       ? isLongTitle
                         ? 'text-xs'
@@ -401,83 +589,28 @@ export const Card3D: React.FC<Card3DProps> = ({
                         ? 'text-base'
                         : 'text-lg'
                   }`}
+                  style={customTextColor ? { color: customTextColor } : undefined}
                 >
                   {card.title}
                 </h3>
                 {card.subtitle && (
-                  <p className="text-[10px] text-slate-200/95 truncate mt-0.5 drop-shadow">
+                  <p
+                    className={`text-[10px] truncate mt-0.5 drop-shadow ${
+                      textFinishClass || 'text-slate-200/95'
+                    }`}
+                    style={customTextColor ? { color: customTextColor } : undefined}
+                  >
                     {card.subtitle}
                   </p>
                 )}
               </div>
-
-              {/* Dynamic Texture & High-Res Holographic Foil Overlay */}
-              {holoOverlayUrl ? (
-                <img
-                  src={holoOverlayUrl}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover pointer-events-none mix-blend-screen transition-transform duration-150 ease-out"
-                  style={{
-                    opacity: Math.max(0.18, shineOpacity * 0.85),
-                    transform: `scale(1.08) translate(${((pointerTilt.gx - 50) * 0.16).toFixed(1)}px, ${((pointerTilt.gy - 50) * 0.16).toFixed(1)}px)`,
-                  }}
-                />
-              ) : (
-                card.texture !== 'none' && (
-                  <div
-                    className={`absolute inset-0 pointer-events-none ${textureClass}`}
-                    style={{ opacity: shineOpacity * 0.55 }}
-                  />
-                )
-              )}
-              <div
-                className="absolute inset-0 pointer-events-none mix-blend-overlay"
-                style={{
-                  opacity: shineOpacity * 0.75,
-                  background: `radial-gradient(circle at ${pointerTilt.gx}% ${pointerTilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.18) 32%, transparent 70%)`,
-                }}
-              />
-
-              {/* Additional Card Visual Effect Overlay */}
-              {card.cardEffect === 'sparkle-dust' && (
-                <div className="absolute inset-0 pointer-events-none effect-sparkle-dust mix-blend-screen opacity-90" />
-              )}
-              {card.cardEffect === 'prism-rays' && (
-                <div className="absolute inset-0 pointer-events-none effect-prism-rays mix-blend-screen opacity-85" />
-              )}
-              {card.cardEffect === 'aurora-glow' && (
-                <div className="absolute inset-0 pointer-events-none aurora-foil-pattern mix-blend-screen opacity-75" />
-              )}
-              {card.cardEffect === 'scanlines-crt' && (
-                <div className="absolute inset-0 pointer-events-none effect-scanlines-crt opacity-70" />
-              )}
-              {card.cardEffect === 'vignette-noir' && (
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.82) 100%)',
-                  }}
-                />
-              )}
-              {card.cardEffect === 'cyber-glitch' && (
-                <div className="absolute inset-0 pointer-events-none effect-cyber-glitch mix-blend-screen opacity-85" />
-              )}
-              {card.cardEffect === 'rainbow-edge' && (
-                <div
-                  className="absolute inset-0 pointer-events-none rounded-[inherit]"
-                  style={{
-                    boxShadow:
-                      'inset 0 0 0 2px rgba(56,189,248,0.6), inset 0 0 18px rgba(232,121,249,0.55)',
-                  }}
-                />
-              )}
-              {card.cardEffect === 'confetti-shimmer' && (
-                <div className="absolute inset-0 pointer-events-none effect-confetti-shimmer mix-blend-screen opacity-90" />
-              )}
             </div>
+
+            {/* Stickers Under Text (movable anywhere across full card front, rendered beneath text z-20) */}
+            {underTextStickers.map((stk) => renderStickerNode(stk, 'z-[12]'))}
+
+            {/* Stickers Over Text (movable anywhere across full card front, rendered above text z-20) */}
+            {overTextStickers.map((stk) => renderStickerNode(stk, 'z-[25]'))}
 
             {/* Uploaded Transparent PNG Frame Overlay (when customFrameMode === 'overlay') */}
             {card.customFrameUrl && card.customFrameMode === 'overlay' && (
@@ -486,14 +619,14 @@ export const Card3D: React.FC<Card3DProps> = ({
                 alt=""
                 aria-hidden="true"
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-fill pointer-events-none z-20"
+                className="absolute inset-0 w-full h-full object-fill pointer-events-none z-[28]"
               />
             )}
 
             {/* Bottom Metadata Strip (Lugar, Fecha, Edición - adapts width & alignment to frame) */}
             <div
               style={frameLayout.footerPadding}
-              className={`pt-1.5 flex items-center gap-1.5 ${
+              className={`relative z-20 pt-1.5 flex items-center gap-1.5 ${
                 frameLayout.centerBottom ? 'justify-center text-center' : 'justify-between text-left'
               } ${isPolaroid ? 'text-slate-700' : 'text-slate-300'}`}
             >
@@ -501,11 +634,19 @@ export const Card3D: React.FC<Card3DProps> = ({
                 <p
                   className={`font-semibold truncate ${
                     compact || frameLayout.narrowShape ? 'text-[10px]' : 'text-xs'
-                  } ${isPolaroid ? 'text-slate-900' : 'text-slate-100'}`}
+                  } ${
+                    textFinishClass || (isPolaroid ? 'text-slate-900' : 'text-slate-100')
+                  }`}
+                  style={customTextColor ? { color: customTextColor } : undefined}
                 >
                   {card.location}
                 </p>
-                <p className="text-[9px] text-slate-400 truncate">
+                <p
+                  className={`text-[9px] truncate ${
+                    textFinishClass || 'text-slate-400'
+                  }`}
+                  style={customTextColor ? { color: customTextColor } : undefined}
+                >
                   {card.eventDate} · {card.editionLabel}
                 </p>
               </div>

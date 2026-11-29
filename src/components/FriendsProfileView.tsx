@@ -160,7 +160,7 @@ export const FriendsProfileView: React.FC<FriendsProfileViewProps> = ({
                   className="min-h-[42px] px-4 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-60"
                 >
                   <FolderCheck className="w-4 h-4 text-sky-400" />
-                  <span>Entrar + Google Drive</span>
+                  <span>Conectar Google Drive</span>
                 </button>
               </>
             ) : (

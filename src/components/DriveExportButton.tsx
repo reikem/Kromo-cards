@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
 import {
   formatGoogleAuthError,
+  hasActiveGoogleSession,
+  subscribeDriveAuthState,
   uploadImageToGoogleDrive,
   type UploadedDriveFile,
 } from '../utils/googleDriveAuth';
@@ -61,8 +63,19 @@ export const DriveExportButton: React.FC<DriveExportButtonProps> = ({
   className = '',
   onNotifyToast,
 }) => {
+  const [hasSession, setHasSession] = useState<boolean>(() => hasActiveGoogleSession());
   const [uploading, setUploading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<UploadedDriveFile | null>(null);
+
+  useEffect(() => {
+    const sync = () => setHasSession(hasActiveGoogleSession());
+    sync();
+    return subscribeDriveAuthState(sync);
+  }, []);
+
+  if (!hasSession) {
+    return null;
+  }
 
   const handleUpload = async () => {
     setUploading(true);

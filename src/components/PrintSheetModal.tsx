@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Printer, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Download, Printer, X } from 'lucide-react';
 import type { Photocard } from '../types/kromacard';
 import { renderCardBackDataUrl, renderCardFrontDataUrl } from '../utils/cardExporter';
 
@@ -16,24 +16,43 @@ interface RenderedPair {
   backUrl: string;
 }
 
+function loadImg(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
 export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
   cards,
   initialCard,
   onClose,
 }) => {
+  const availableCards = useMemo(() => {
+    if (!initialCard) return cards;
+    const exists = cards.some((c) => c.id === initialCard.id);
+    return exists
+      ? cards.map((c) => (c.id === initialCard.id ? initialCard : c))
+      : [initialCard, ...cards];
+  }, [cards, initialCard]);
+
   const [selectedIds, setSelectedIds] = useState<string[]>(
-    initialCard ? [initialCard.id] : cards.slice(0, 2).map((c) => c.id)
+    initialCard ? [initialCard.id] : availableCards.slice(0, 2).map((c) => c.id)
   );
   const [cardSize, setCardSize] = useState<'photocard' | 'trading'>('photocard');
   const [includeBack, setIncludeBack] = useState(true);
   const [renderedPairs, setRenderedPairs] = useState<RenderedPair[]>([]);
   const [isRendering, setIsRendering] = useState(false);
+  const [downloadingSheet, setDownloadingSheet] = useState(false);
 
   useEffect(() => {
     let active = true;
     const buildSheet = async () => {
       setIsRendering(true);
-      const targets = cards.filter((c) => selectedIds.includes(c.id)).slice(0, 4);
+      const targets = availableCards.filter((c) => selectedIds.includes(c.id)).slice(0, 4);
       const results: RenderedPair[] = [];
       for (const c of targets) {
         const frontUrl = await renderCardFrontDataUrl(c);
@@ -49,7 +68,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
     return () => {
       active = false;
     };
-  }, [cards, selectedIds, includeBack]);
+  }, [availableCards, selectedIds, includeBack]);
 
   const toggleCard = (id: string) => {
     setSelectedIds((prev) => {
@@ -90,7 +109,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
               Cartas en este pliego ({selectedIds.length}/4)
             </div>
             <div className="flex flex-wrap gap-2">
-              {cards.map((c) => {
+              {availableCards.map((c) => {
                 const active = selectedIds.includes(c.id);
                 return (
                   <button
@@ -231,6 +250,91 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
             className="min-h-[44px] px-5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-slate-200"
           >
             Cerrar
+          </button>
+          <button
+            type="button"
+            disabled={renderedPairs.length === 0 || isRendering || downloadingSheet}
+            onClick={async () => {
+              if (renderedPairs.length === 0) return;
+              setDownloadingSheet(true);
+              try {
+                // Render A4 at ~200 DPI (1654 x 2339 px)
+                const pxPerMm = 7.874;
+                const sheetW = 1654;
+                const cardW = Math.round(widthMm * pxPerMm);
+                const cardH = Math.round(heightMm * pxPerMm);
+                const padX = 90;
+                const headerH = 140;
+                const rowGap = 56;
+                const rowH = cardH + 64;
+                const rows = renderedPairs.length;
+                const sheetH = Math.max(2339, headerH + rows * (rowH + rowGap) + 80);
+
+                const canvas = document.createElement('canvas');
+                canvas.width = sheetW;
+                canvas.height = sheetH;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, sheetW, sheetH);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 34px sans-serif';
+                ctx.fillText(`Kromacard · Pliego A4 Imprimible (${widthMm} x ${heightMm} mm)`, padX, 72);
+                ctx.fillStyle = '#64748b';
+                ctx.font = '20px sans-serif';
+                ctx.fillText('Recorta por la línea punteada y lamina o dobla a doble cara (300 DPI ready)', padX, 108);
+
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(padX, 128);
+                ctx.lineTo(sheetW - padX, 128);
+                ctx.stroke();
+
+                for (let idx = 0; idx < renderedPairs.length; idx += 1) {
+                  const pair = renderedPairs[idx];
+                  const topY = headerH + 24 + idx * (rowH + rowGap);
+                  const hasBack = includeBack && Boolean(pair.backUrl);
+                  const pairGap = 54;
+                  const totalPairW = hasBack ? cardW * 2 + pairGap : cardW;
+                  const startX = Math.round((sheetW - totalPairW) / 2);
+
+                  const drawSlot = async (url: string, x: number, caption: string) => {
+                    const img = await loadImg(url);
+                    ctx.save();
+                    ctx.setLineDash([10, 8]);
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x - 10, topY - 10, cardW + 20, cardH + 20);
+                    ctx.restore();
+                    ctx.drawImage(img, x, topY, cardW, cardH);
+                    ctx.fillStyle = '#475569';
+                    ctx.font = '18px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(caption, x + cardW / 2, topY + cardH + 34);
+                    ctx.textAlign = 'left';
+                  };
+
+                  await drawSlot(pair.frontUrl, startX, `ANVERSO · ${pair.title}`);
+                  if (hasBack) {
+                    await drawSlot(pair.backUrl, startX + cardW + pairGap, 'REVERSO + QR');
+                  }
+                }
+
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = `pliego-a4-kromacard-${widthMm}x${heightMm}mm.png`;
+                a.click();
+              } finally {
+                setDownloadingSheet(false);
+              }
+            }}
+            className="min-h-[44px] px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 text-emerald-300" />
+            <span>{downloadingSheet ? 'Generando PNG...' : 'Exportar Pliego PNG'}</span>
           </button>
           <button
             type="button"

@@ -7,7 +7,14 @@ export type FrameStyle =
   | 'neon-cyber'
   | 'royal-velvet'
   | 'sakura-pearl'
-  | 'liquid-chrome';
+  | 'liquid-chrome'
+  | 'fc-toty'
+  | 'fc-utoty'
+  | 'fc-icon'
+  | 'fc-record-breaker'
+  | 'fc-thunder'
+  | 'fc-plasma-fire'
+  | 'fireworks-gala';
 
 export type FrameShape =
   | 'rectangulo'
@@ -32,7 +39,13 @@ export type CardVisualEffect =
   | 'vignette-noir'
   | 'cyber-glitch'
   | 'rainbow-edge'
-  | 'confetti-shimmer';
+  | 'confetti-shimmer'
+  | 'fireworks'
+  | 'fc-lightning'
+  | 'fc-toty-crystals'
+  | 'fc-flame-aura';
+
+export type TextFinishStyle = 'solid' | 'oro' | 'plata' | 'holografico';
 
 export type CelebrationTheme =
   | 'ninguna'
@@ -95,12 +108,13 @@ export interface PlacedSticker {
   name: string;
   content: string;
   isImage: boolean;
-  x: number; // percentage 10-90
-  y: number; // percentage 10-90
+  x: number; // percentage 4-96 across entire card front
+  y: number; // percentage 4-96 across entire card front
   scale: number; // 0.6 to 2.0
   rotation: number; // degrees
   bgColor?: string;
   textColor?: string;
+  layer?: 'over-text' | 'under-text';
 }
 
 export interface ImageFilterConfig {
@@ -246,6 +260,8 @@ export interface Photocard {
   cardEffect?: CardVisualEffect;
   primaryColor: string;
   secondaryColor: string;
+  textColor?: string;
+  textFinish?: TextFinishStyle;
   texture: TextureEffect;
   customTextureUrl?: string;
   shineIntensity: number; // 0-100
