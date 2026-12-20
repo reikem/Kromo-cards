@@ -20,7 +20,9 @@
 ## Características Principales
 
 ### 1. Bóveda 3D, Rareza y Álbumes Personales
-- Visualización de photocards (`Card3D`) con inclinación 3D reactiva tanto al puntero del ratón como a dispositivos táctiles (`onTouchMove`), **partículas doradas y destellos holográficos dinámicos** con efecto parallax que reaccionan al ángulo de inclinación, además de brillo holográfico, texturas en relieve y reverso interactivo con autógrafo digital, dedicatoria y enlaces musicales.
+- Visualización de photocards (`Card3D`) con **física 3D fluida mediante Framer Motion** (`useMotionValue`, `useSpring`, `useTransform`), inclinación reactiva tanto al puntero del ratón como a dispositivos táctiles (`onTouchMove`), profundidad `translateZ` en insignias y títulos, y entrada escalonada con elevación en la bóveda.
+- **Shaders CSS prismáticos y de borde**: Difracción cónica iridiscente (`card-prism-shader`), bandas de refracción (`card-refraction-bands`), cinta especular (`card-specular-ribbon`), borde Fresnel dinámico (`card-edge-fresnel`) y **partículas doradas/destellos holográficos** con efecto parallax.
+- **Animación de congelado por inactividad (`FrostOverlay` + `useIdleFreeze`)**: Tras 6 segundos sin interacción del usuario, las cartas se cubren progresivamente con escarcha cristalina, helechos de hielo en las esquinas y un destello glacial lento, descongelándose suavemente en cuanto vuelves a mover el ratón, tocar o desplazarte.
 - **Filtro de rareza en tiempo real** (`Todas`, `Mítica`, `Ultra Rara`, `Rara`, `Estándar`) con conteo dinámico compartido entre la Colección y el Mercado de Trueques (`src/utils/cardRarity.ts`).
 - Filtrado por colección personal, cartas de amigos, favoritos locales, álbumes y búsqueda por voz/texto.
 - **Modo Eclipse** opcional (fondo negro puro `#000000` y alto contraste OLED) para una experiencia de visualización inmersiva.

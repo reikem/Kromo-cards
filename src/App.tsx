@@ -2351,17 +2351,24 @@ export default function App() {
                 </div>
               ) : (
                 <div className="space-y-6">
-                  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                    {pagedVaultCards.map((card) => {
+                  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 perspective-1200">
+                    {pagedVaultCards.map((card, idx) => {
                       const owner = data.users.find((u) => u.id === card.ownerId);
                       const isMine = card.ownerId === currentUser.id;
                       const isFav = favoriteIds.has(card.id);
                       return (
                         <motion.article
                           key={card.id}
-                          whileHover={{ scale: 1.02 }}
-                          transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-                          className="bg-[#131622] border border-white/10 rounded-3xl p-4 flex flex-col justify-between gap-4 hover:border-white/25 transition-colors"
+                          initial={{ opacity: 0, y: 18, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          whileHover={{ y: -6, scale: 1.02 }}
+                          transition={{
+                            type: 'spring',
+                            stiffness: 300,
+                            damping: 24,
+                            delay: Math.min(idx * 0.04, 0.28),
+                          }}
+                          className="bg-[#131622] border border-white/10 rounded-3xl p-4 flex flex-col justify-between gap-4 hover:border-sky-400/35 hover:shadow-[0_24px_48px_rgba(2,6,23,0.72)] transition-[border-color,box-shadow] duration-300"
                         >
                           <Card3D
                             card={card}

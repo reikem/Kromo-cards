@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { Music, QrCode, Volume2 } from 'lucide-react';
 import type { Photocard } from '../types/kromacard';
+import { useIdleFreeze } from '../hooks/useIdleFreeze';
 import { buildFilterCss, generateCardQRDataUrl } from '../utils/cardExporter';
 import {
   getCelebrationSpec,
@@ -11,6 +13,7 @@ import { getHoloTextureOverlayUrl } from '../utils/holoTextures';
 import { buildLayerFilterCss, buildLayerMaskCss } from '../utils/layerMasks';
 import { soundEngine } from '../utils/soundEngine';
 import { isSvgDataUrl } from '../utils/svgSignature';
+import { FrostOverlay } from './FrostOverlay';
 
 interface TiltSparkleSpec {
   id: number;
@@ -59,6 +62,7 @@ interface Card3DProps {
   autoSpin?: boolean;
   interactiveTilt?: boolean;
   compact?: boolean;
+  disableIdleFrost?: boolean;
   onStickerDrag?: (stickerId: string, x: number, y: number) => void;
   onStickerDrop?: (sticker: DroppedStickerPayload, x: number, y: number) => void;
   onCardClick?: () => void;
@@ -72,6 +76,7 @@ export const Card3D: React.FC<Card3DProps> = ({
   autoSpin = false,
   interactiveTilt = true,
   compact = false,
+  disableIdleFrost = false,
   onStickerDrag,
   onStickerDrop,
   onCardClick,
@@ -85,6 +90,18 @@ export const Card3D: React.FC<Card3DProps> = ({
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [draggingStickerId, setDraggingStickerId] = useState<string | null>(null);
   const [isDropHover, setIsDropHover] = useState(false);
+
+  // Smooth spring-physics 3D tilt driven by Framer Motion
+  const rawRx = useMotionValue(rotateX);
+  const rawRy = useMotionValue(rotateY);
+  const rawSpin = useMotionValue(0);
+  const rawLift = useMotionValue(0);
+  const springRx = useSpring(rawRx, { stiffness: 250, damping: 24, mass: 0.65 });
+  const springRy = useSpring(rawRy, { stiffness: 250, damping: 24, mass: 0.65 });
+  const springLift = useSpring(rawLift, { stiffness: 320, damping: 26 });
+  const combinedRotateY = useTransform([springRy, rawSpin], ([ry, sp]) => (ry as number) + (sp as number));
+
+  const isCardFrozen = useIdleFreeze(!disableIdleFrost && !autoSpin && !draggingStickerId);
 
   useEffect(() => {
     setImgError(false);
@@ -103,8 +120,14 @@ export const Card3D: React.FC<Card3DProps> = ({
   }, [card.id]);
 
   useEffect(() => {
+    rawRx.set(rotateX + pointerTilt.rx);
+    rawRy.set(rotateY + pointerTilt.ry);
+  }, [rotateX, rotateY, pointerTilt.rx, pointerTilt.ry, rawRx, rawRy]);
+
+  useEffect(() => {
     if (!autoSpin) {
       setSpinDeg(0);
+      rawSpin.set(0);
       return;
     }
     let raf = 0;
@@ -112,12 +135,16 @@ export const Card3D: React.FC<Card3DProps> = ({
     const tick = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
-      setSpinDeg((prev) => (prev + dt * 42) % 360);
+      setSpinDeg((prev) => {
+        const next = (prev + dt * 42) % 360;
+        rawSpin.set(next);
+        return next;
+      });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [autoSpin]);
+  }, [autoSpin, rawSpin]);
 
   const updateTiltFromClientPoint = (clientX: number, clientY: number) => {
     const el = containerRef.current;
@@ -137,9 +164,12 @@ export const Card3D: React.FC<Card3DProps> = ({
     }
 
     if (!interactiveTilt) return;
+    const nextRx = (0.5 - py) * 20;
+    const nextRy = (px - 0.5) * 24;
+    rawLift.set(compact ? 8 : 14);
     setPointerTilt({
-      rx: (0.5 - py) * 18,
-      ry: (px - 0.5) * 22,
+      rx: nextRx,
+      ry: nextRy,
       gx: px * 100,
       gy: py * 100,
     });
@@ -157,6 +187,7 @@ export const Card3D: React.FC<Card3DProps> = ({
 
   const handlePointerLeave = () => {
     setDraggingStickerId(null);
+    rawLift.set(0);
     setPointerTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
   };
 
@@ -174,8 +205,14 @@ export const Card3D: React.FC<Card3DProps> = ({
     }
   };
 
-  const totalY = rotateY + pointerTilt.ry + (autoSpin ? spinDeg : 0);
-  const totalX = rotateX + pointerTilt.rx;
+  const prismAngle = Math.round(
+    118 + pointerTilt.ry * 2.6 - pointerTilt.rx * 1.4 + (autoSpin ? spinDeg * 0.9 : 0)
+  );
+  const shaderVars = {
+    '--gx': `${pointerTilt.gx.toFixed(1)}%`,
+    '--gy': `${pointerTilt.gy.toFixed(1)}%`,
+    '--prism-angle': `${prismAngle}deg`,
+  } as React.CSSProperties;
 
   const frameBackground = (() => {
     if (card.frameStyle === 'gold') {
@@ -404,10 +441,13 @@ export const Card3D: React.FC<Card3DProps> = ({
         isDropHover ? 'ring-2 ring-sky-400 ring-offset-4 ring-offset-[#131622] rounded-[26px]' : ''
       }`}
     >
-      <div
-        className="relative w-full h-full preserve-3d transition-transform duration-300 ease-out"
+      <motion.div
+        className="relative w-full h-full preserve-3d"
         style={{
-          transform: `rotateX(${totalX}deg) rotateY(${totalY}deg)`,
+          rotateX: springRx,
+          rotateY: combinedRotateY,
+          z: springLift,
+          ...shaderVars,
         }}
       >
         {/* FRONT FACE (ANVERSO) */}
@@ -516,10 +556,37 @@ export const Card3D: React.FC<Card3DProps> = ({
                 <div
                   className="absolute inset-0 z-[5] pointer-events-none mix-blend-overlay"
                   style={{
-                    opacity: shineOpacity * 0.75,
-                    background: `radial-gradient(circle at ${pointerTilt.gx}% ${pointerTilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.18) 32%, transparent 70%)`,
+                    opacity: shineOpacity * 0.78,
+                    background: `radial-gradient(circle at ${pointerTilt.gx}% ${pointerTilt.gy}%, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.2) 32%, transparent 72%)`,
                   }}
                 />
+
+                {/* Layered CSS Prismatic Diffraction & Specular Ribbon Shaders */}
+                {shineOpacity > 0.08 && (
+                  <>
+                    <div
+                      className="card-prism-shader z-[5]"
+                      aria-hidden="true"
+                      style={{
+                        opacity: Math.min(0.68, (0.14 + tiltEnergy * 0.62) * shineOpacity),
+                      }}
+                    />
+                    <div
+                      className="card-refraction-bands z-[5]"
+                      aria-hidden="true"
+                      style={{
+                        opacity: Math.min(0.75, (0.16 + tiltEnergy * 0.68) * shineOpacity),
+                      }}
+                    />
+                    <div
+                      className="card-specular-ribbon z-[5]"
+                      aria-hidden="true"
+                      style={{
+                        opacity: Math.min(0.85, (0.12 + tiltEnergy * 0.74) * shineOpacity),
+                      }}
+                    />
+                  </>
+                )}
 
                 {/* Additional Card Visual Effect Overlay */}
                 {card.cardEffect === 'sparkle-dust' && (
@@ -675,7 +742,7 @@ export const Card3D: React.FC<Card3DProps> = ({
 
               {/* Top-left OVR / Edition Badge (adapts inset to frame shape) */}
               <div
-                style={frameLayout.topLeftInset}
+                style={{ ...frameLayout.topLeftInset, transform: 'translateZ(10px)' }}
                 className={`absolute z-20 rounded-xl bg-[#0B0D14]/75 backdrop-blur-md border border-white/10 flex flex-col items-center leading-none ${
                   frameLayout.narrowShape || compact ? 'px-1.5 py-1' : 'px-2 py-1.5'
                 }`}
@@ -729,7 +796,7 @@ export const Card3D: React.FC<Card3DProps> = ({
 
               {/* Title & Subtitle inside photo bottom (adapts alignment, width & line-clamp to frame) */}
               <div
-                style={frameLayout.bottomOverlayInset}
+                style={{ ...frameLayout.bottomOverlayInset, transform: 'translateZ(12px)' }}
                 className={`absolute z-20 pointer-events-none ${
                   frameLayout.centerBottom ? 'text-center' : 'text-left'
                 }`}
@@ -825,6 +892,16 @@ export const Card3D: React.FC<Card3DProps> = ({
                 </button>
               )}
             </div>
+
+            {/* Dynamic Fresnel Rim Highlight */}
+            <div
+              className="card-edge-fresnel z-[27]"
+              aria-hidden="true"
+              style={{ opacity: Math.min(0.95, 0.25 + tiltEnergy * 0.7) }}
+            />
+
+            {/* Idle Frost / Freeze Animation */}
+            <FrostOverlay active={isCardFrozen} compact={compact} />
           </div>
         </div>
 
@@ -957,9 +1034,12 @@ export const Card3D: React.FC<Card3DProps> = ({
                 )}
               </button>
             </div>
+
+            {/* Idle Frost / Freeze Animation on Back Face */}
+            <FrostOverlay active={isCardFrozen} compact={compact} />
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };
