@@ -1,7 +1,8 @@
 import QRCode from 'qrcode';
-import type { FrameShape, ImageFilterConfig, Photocard } from '../types/kromacard';
+import type { CardImageLayer, FrameShape, ImageFilterConfig, Photocard } from '../types/kromacard';
 import { getCelebrationSpec } from './frameShapes';
 import { getHoloTextureOverlayUrl } from './holoTextures';
+import { buildLayerFilterCss } from './layerMasks';
 import { decodeSvgDataUrl, isSvgDataUrl } from './svgSignature';
 
 export function buildFilterCss(filter: ImageFilterConfig): string {
@@ -312,6 +313,108 @@ async function drawStickerListOnCard(
   }
 }
 
+async function drawCardImageLayers(
+  ctx: CanvasRenderingContext2D,
+  layers: CardImageLayer[] | undefined,
+  photoX: number,
+  photoY: number,
+  photoW: number,
+  photoH: number
+): Promise<void> {
+  if (!layers || layers.length === 0) return;
+
+  for (const layer of layers) {
+    if (!layer || !layer.visible || !layer.url || layer.opacity <= 0) continue;
+    try {
+      const img = await loadImage(layer.url);
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.round(photoW));
+      off.height = Math.max(1, Math.round(photoH));
+      const octx = off.getContext('2d');
+      if (!octx) continue;
+
+      // Match CSS object-contain centered at (layer.x%, layer.y%) with scale & rotation
+      const fitScale = Math.min(photoW / img.width, photoH / img.height);
+      const dw = img.width * fitScale;
+      const dh = img.height * fitScale;
+      const cx = (layer.x / 100) * photoW;
+      const cy = (layer.y / 100) * photoH;
+
+      octx.save();
+      octx.filter = buildLayerFilterCss(layer);
+      octx.translate(cx, cy);
+      octx.rotate((layer.rotation * Math.PI) / 180);
+      octx.scale(layer.scale, layer.scale);
+      octx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      octx.restore();
+
+      // Apply fade mask matching buildLayerMaskCss
+      const strength = Math.max(0, Math.min(100, layer.fadeStrength || 0));
+      if (layer.fadeDirection !== 'none' && strength > 0) {
+        const solidStop = Math.max(0, 1 - (strength * 0.92) / 100);
+        octx.save();
+        octx.globalCompositeOperation = 'destination-in';
+        let grad: CanvasGradient | null = null;
+        if (layer.fadeDirection === 'bottom') {
+          grad = octx.createLinearGradient(0, 0, 0, photoH);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(solidStop, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+        } else if (layer.fadeDirection === 'top') {
+          grad = octx.createLinearGradient(0, photoH, 0, 0);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(solidStop, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+        } else if (layer.fadeDirection === 'left') {
+          grad = octx.createLinearGradient(photoW, 0, 0, 0);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(solidStop, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+        } else if (layer.fadeDirection === 'right') {
+          grad = octx.createLinearGradient(0, 0, photoW, 0);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(solidStop, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+        } else if (layer.fadeDirection === 'radial') {
+          const innerR = Math.max(0.08, (78 - strength * 0.62) / 100) * Math.max(photoW, photoH) * 0.62;
+          const outerR = Math.max(photoW, photoH) * 0.68;
+          grad = octx.createRadialGradient(
+            photoW * 0.5,
+            photoH * 0.45,
+            innerR,
+            photoW * 0.5,
+            photoH * 0.45,
+            outerR
+          );
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+        }
+        if (grad) {
+          octx.fillStyle = grad;
+          octx.fillRect(0, 0, photoW, photoH);
+        }
+        octx.restore();
+      }
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity / 100));
+      const blendMap: Record<CardImageLayer['blendMode'], GlobalCompositeOperation> = {
+        normal: 'source-over',
+        screen: 'screen',
+        overlay: 'overlay',
+        multiply: 'multiply',
+        lighten: 'lighten',
+        'soft-light': 'soft-light',
+      };
+      ctx.globalCompositeOperation = blendMap[layer.blendMode] || 'source-over';
+      ctx.drawImage(off, photoX, photoY, photoW, photoH);
+      ctx.restore();
+    } catch {
+      // Skip layer if its image fails to load
+    }
+  }
+}
+
 export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
   const W = 1080;
   const H = 1512;
@@ -472,6 +575,9 @@ export async function renderCardFrontDataUrl(card: Photocard): Promise<string> {
   } catch {
     // Fallback gradient if image couldn't load
   }
+
+  // Composed Multi-Image Layers (fade masks, blend modes, filters)
+  await drawCardImageLayers(ctx, card.imageLayers, photoX, photoY, photoW, photoH);
 
   // High-res Holographic Foil or Custom Texture Overlay (when selected)
   const holoOverlayUrl = card.customTextureUrl || getHoloTextureOverlayUrl(card.texture);

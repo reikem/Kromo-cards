@@ -58,6 +58,11 @@ import {
   getCommunityCategoryLabel,
 } from '../utils/frameShapes';
 import type { PushPermissionState } from '../utils/pushNotifications';
+import {
+  getCardRarity,
+  RARITY_OPTIONS,
+  type CardRarityTier,
+} from '../utils/cardRarity';
 import { Card3D } from './Card3D';
 import { exportTextureImageAsPng } from './CustomTextureStudio';
 import { DateRangeCalendar, toLocalDateKey } from './DateRangeCalendar';
@@ -108,42 +113,12 @@ type BazaarCategoryFilter =
   | 'colecciones-especiales'
   | 'deportes';
 
-type CardRarityTier = 'mitica' | 'ultra-rara' | 'rara' | 'comun';
-
 const BAZAAR_CATEGORY_OPTIONS: { id: BazaarCategoryFilter; label: string }[] = [
   { id: 'all', label: 'Todas' },
   { id: 'musica', label: 'Música' },
   { id: 'eventos', label: 'Eventos' },
   { id: 'colecciones-especiales', label: 'Colecciones Especiales' },
   { id: 'deportes', label: 'Deportes' },
-];
-
-const RARITY_OPTIONS: {
-  id: 'all' | CardRarityTier;
-  label: string;
-  badgeClass: string;
-}[] = [
-  { id: 'all', label: 'Todas las rarezas', badgeClass: 'text-slate-200' },
-  {
-    id: 'mitica',
-    label: 'Mítica / Limitada',
-    badgeClass: 'bg-amber-400/15 border-amber-400/40 text-amber-300',
-  },
-  {
-    id: 'ultra-rara',
-    label: 'Ultra Rara Holo',
-    badgeClass: 'bg-fuchsia-500/15 border-fuchsia-400/40 text-fuchsia-300',
-  },
-  {
-    id: 'rara',
-    label: 'Rara Especial',
-    badgeClass: 'bg-sky-500/15 border-sky-400/40 text-sky-300',
-  },
-  {
-    id: 'comun',
-    label: 'Estándar',
-    badgeClass: 'bg-white/10 border-white/15 text-slate-300',
-  },
 ];
 
 function getCardEffectiveCategory(card: Photocard): CommunityCategory {
@@ -173,55 +148,6 @@ function matchesBazaarCategory(card: Photocard, filter: BazaarCategoryFilter): b
     );
   }
   return true;
-}
-
-function getCardRarity(card: Photocard): {
-  tier: CardRarityTier;
-  label: string;
-  badgeClass: string;
-} {
-  const ed = (card.editionLabel || '').toLowerCase();
-  if (
-    card.frameStyle === 'gold' ||
-    card.tradeCategory === 'edicion-limitada' ||
-    ed.includes('limit') ||
-    ed.includes('#01') ||
-    (card.shineIntensity >= 89 && Boolean(card.customFrameId))
-  ) {
-    return {
-      tier: 'mitica',
-      label: 'Mítica',
-      badgeClass: 'bg-amber-400/15 border-amber-400/40 text-amber-300',
-    };
-  }
-  if (
-    card.frameStyle === 'holo' ||
-    card.texture.startsWith('holo-') ||
-    Boolean(card.customTextureUrl) ||
-    card.shineIntensity >= 80
-  ) {
-    return {
-      tier: 'ultra-rara',
-      label: 'Ultra Rara',
-      badgeClass: 'bg-fuchsia-500/15 border-fuchsia-400/40 text-fuchsia-300',
-    };
-  }
-  if (
-    card.frameStyle === 'stadium' ||
-    (card.frameCelebration && card.frameCelebration !== 'ninguna') ||
-    card.stickers.length >= 2
-  ) {
-    return {
-      tier: 'rara',
-      label: 'Rara',
-      badgeClass: 'bg-sky-500/15 border-sky-400/40 text-sky-300',
-    };
-  }
-  return {
-    tier: 'comun',
-    label: 'Estándar',
-    badgeClass: 'bg-white/10 border-white/15 text-slate-300',
-  };
 }
 
 function escapeCsvCell(value: string | number | undefined | null): string {
@@ -1122,7 +1048,7 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* Categorías */}
               <div className="lg:col-span-6 space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="text-xs font-semibold text-slate-400">
                   Categoría
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -1155,7 +1081,7 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
 
               {/* Rareza */}
               <div className="lg:col-span-6 space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
                   <Gem className="w-3.5 h-3.5 text-amber-300" />
                   <span>Rareza</span>
                 </div>
@@ -1791,8 +1717,8 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
 
                       {tradeStats.topPartners.length > 0 && (
                         <div className="pt-2.5 border-t border-white/10 space-y-1.5">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Top Coleccionistas en Trueques
+                          <div className="text-xs font-semibold text-slate-400">
+                            Top coleccionistas en trueques
                           </div>
                           {tradeStats.topPartners.map((p) => (
                             <div
@@ -1885,8 +1811,8 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
               <div className="lg:col-span-7 space-y-4">
                 {/* Selector de filtros visuales tipo chip */}
                 <div className="space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Filtrar por Estado
+                  <div className="text-xs font-semibold text-slate-400">
+                    Filtrar por estado
                   </div>
                   <div
                     role="group"
@@ -1958,11 +1884,7 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
                         >
                           {chip.icon}
                           <span>{chip.label}</span>
-                          <span
-                            className={`font-mono-num px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                              active ? chip.countActiveClass : chip.countInactiveClass
-                            }`}
-                          >
+                          <span className="font-mono-num text-[11px] font-semibold opacity-80">
                             {chip.count}
                           </span>
                         </button>
@@ -1973,9 +1895,9 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
 
                 {/* Rango de fechas rápido */}
                 <div className="space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Atajos de Fecha</span>
+                    <span>Atajos de fecha</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(
@@ -2055,9 +1977,9 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
 
               {/* Simple Calendar Range Selector */}
               <div className="lg:col-span-5 space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-fuchsia-400" />
-                  <span>Selector de Rango en Calendario</span>
+                  <span>Selector de rango en calendario</span>
                 </div>
                 <DateRangeCalendar
                   fromDate={historyDateFrom}
@@ -2205,9 +2127,9 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
                           </div>
                         )}
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
+                          <div className="text-[11px] font-medium text-slate-400">
                             {tr.type === 'gift' ? 'Regalo enviado por' : 'Carta ofrecida por'}{' '}
-                            <span className="text-sky-300">
+                            <span className="text-sky-300 font-semibold">
                               {fromUser?.id === currentUser.id
                                 ? 'Ti'
                                 : fromUser?.displayName || 'Coleccionista'}
@@ -2274,9 +2196,9 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
                           </div>
                         )}
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
+                          <div className="text-[11px] font-medium text-slate-400">
                             {tr.type === 'gift' ? 'Destinatario' : 'Carta solicitada a'}{' '}
-                            <span className="text-fuchsia-300">
+                            <span className="text-fuchsia-300 font-semibold">
                               {toUser?.id === currentUser.id
                                 ? 'Ti'
                                 : toUser?.displayName || 'Coleccionista'}
@@ -2494,12 +2416,17 @@ export const TradeBazaarView: React.FC<TradeBazaarViewProps> = ({
                       }`}
                     >
                       {isNew && (
-                        <span className="absolute -top-2 right-2 px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-extrabold">
-                          NUEVO
+                        <span className="text-[10px] font-semibold text-emerald-300">
+                          Nuevo
                         </span>
                       )}
                       {s.isImage ? (
-                        <img src={s.content} alt={s.name} className="w-9 h-9 object-contain" />
+                        <img
+                          src={s.content}
+                          alt={s.name}
+                          referrerPolicy="no-referrer"
+                          className="w-9 h-9 object-contain"
+                        />
                       ) : s.content.length <= 2 ? (
                         <span className="text-2xl leading-none">{s.content}</span>
                       ) : (

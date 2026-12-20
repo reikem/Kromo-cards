@@ -8,8 +8,40 @@ import {
   getFrameShapeClipPath,
 } from '../utils/frameShapes';
 import { getHoloTextureOverlayUrl } from '../utils/holoTextures';
+import { buildLayerFilterCss, buildLayerMaskCss } from '../utils/layerMasks';
 import { soundEngine } from '../utils/soundEngine';
 import { isSvgDataUrl } from '../utils/svgSignature';
+
+interface TiltSparkleSpec {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  depth: number;
+  kind: 'dot' | 'glint';
+  duration: number;
+  delay: number;
+  phase: number;
+}
+
+const TILT_SPARKLES: TiltSparkleSpec[] = [
+  { id: 1, x: 14, y: 18, size: 10, depth: 0.9, kind: 'glint', duration: 2.1, delay: -0.2, phase: 0.1 },
+  { id: 2, x: 82, y: 15, size: 12, depth: 1.15, kind: 'glint', duration: 2.5, delay: -0.9, phase: 0.25 },
+  { id: 3, x: 26, y: 36, size: 5, depth: 0.65, kind: 'dot', duration: 1.9, delay: -0.5, phase: 0.4 },
+  { id: 4, x: 74, y: 32, size: 6, depth: 0.85, kind: 'dot', duration: 2.3, delay: -1.1, phase: 0.52 },
+  { id: 5, x: 52, y: 22, size: 9, depth: 1.0, kind: 'glint', duration: 2.8, delay: -0.4, phase: 0.68 },
+  { id: 6, x: 19, y: 58, size: 5, depth: 0.75, kind: 'dot', duration: 2.2, delay: -1.4, phase: 0.8 },
+  { id: 7, x: 86, y: 54, size: 11, depth: 1.2, kind: 'glint', duration: 2.4, delay: -0.7, phase: 0.15 },
+  { id: 8, x: 64, y: 66, size: 5, depth: 0.7, kind: 'dot', duration: 1.8, delay: -1.6, phase: 0.33 },
+  { id: 9, x: 35, y: 74, size: 10, depth: 1.05, kind: 'glint', duration: 2.6, delay: -0.3, phase: 0.58 },
+  { id: 10, x: 78, y: 79, size: 5, depth: 0.8, kind: 'dot', duration: 2.0, delay: -1.2, phase: 0.74 },
+  { id: 11, x: 12, y: 80, size: 4, depth: 0.6, kind: 'dot', duration: 2.4, delay: -0.8, phase: 0.9 },
+  { id: 12, x: 46, y: 50, size: 8, depth: 0.95, kind: 'glint', duration: 2.7, delay: -1.5, phase: 0.46 },
+  { id: 13, x: 60, y: 12, size: 4, depth: 0.7, kind: 'dot', duration: 2.0, delay: -0.6, phase: 0.62 },
+  { id: 14, x: 90, y: 38, size: 4, depth: 0.8, kind: 'dot', duration: 2.3, delay: -1.3, phase: 0.2 },
+  { id: 15, x: 8, y: 42, size: 5, depth: 0.9, kind: 'dot', duration: 2.1, delay: -1.0, phase: 0.78 },
+  { id: 16, x: 68, y: 88, size: 9, depth: 1.1, kind: 'glint', duration: 2.5, delay: -0.1, phase: 0.37 },
+];
 
 export interface DroppedStickerPayload {
   stickerId: string;
@@ -87,12 +119,13 @@ export const Card3D: React.FC<Card3DProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [autoSpin]);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const updateTiltFromClientPoint = (clientX: number, clientY: number) => {
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    if (!rect.width || !rect.height) return;
+    const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
 
     if (draggingStickerId && onStickerDrag) {
       onStickerDrag(
@@ -110,6 +143,16 @@ export const Card3D: React.FC<Card3DProps> = ({
       gx: px * 100,
       gy: py * 100,
     });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    updateTiltFromClientPoint(e.clientX, e.clientY);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    updateTiltFromClientPoint(touch.clientX, touch.clientY);
   };
 
   const handlePointerLeave = () => {
@@ -226,6 +269,27 @@ export const Card3D: React.FC<Card3DProps> = ({
         }
       : undefined);
   const isLongTitle = card.title.length > 20;
+  const visibleImageLayers = (card.imageLayers || []).filter((l) => l && l.visible && l.url);
+
+  // Dynamic tilt energy driving gold dust & holographic glints (pointer, touch, or autoSpin)
+  const spinEnergy = autoSpin ? Math.abs(Math.sin((spinDeg * Math.PI) / 180)) * 0.78 : 0;
+  const pointerTiltEnergy = Math.min(1, Math.hypot(pointerTilt.rx, pointerTilt.ry) / 12);
+  const tiltEnergy = Math.max(pointerTiltEnergy, spinEnergy);
+  const sparkleParallaxX = autoSpin
+    ? Math.sin((spinDeg * Math.PI) / 180) * 12
+    : (pointerTilt.gx - 50) * 0.24;
+  const sparkleParallaxY = autoSpin
+    ? Math.cos((spinDeg * Math.PI) / 180) * 6
+    : (pointerTilt.gy - 50) * 0.24;
+  const useGoldSparkles =
+    card.frameStyle === 'gold' ||
+    card.frameStyle === 'fc-utoty' ||
+    card.frameStyle === 'fc-icon' ||
+    card.textFinish === 'oro';
+  const sparkleLayerOpacity =
+    shineOpacity > 0.05
+      ? Math.min(0.95, Math.max(0.08, tiltEnergy * 0.92 + 0.06) * Math.max(0.4, shineOpacity))
+      : 0;
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     if (!onStickerDrop) return;
@@ -329,6 +393,9 @@ export const Card3D: React.FC<Card3DProps> = ({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerUp={() => setDraggingStickerId(null)}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handlePointerLeave}
+      onTouchCancel={handlePointerLeave}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -392,6 +459,35 @@ export const Card3D: React.FC<Card3DProps> = ({
                     </span>
                   </div>
                 )}
+
+                {/* Composed Multi-Image Layers (fade mask, blend mode, transform & filters) */}
+                {visibleImageLayers.map((layer) => {
+                  const maskCss = buildLayerMaskCss(layer.fadeDirection, layer.fadeStrength);
+                  return (
+                    <img
+                      key={layer.id}
+                      src={layer.url}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      className="absolute w-full h-full object-contain pointer-events-none select-none z-[1]"
+                      style={{
+                        left: `${layer.x}%`,
+                        top: `${layer.y}%`,
+                        transform: `translate(-50%, -50%) scale(${layer.scale}) rotate(${layer.rotation}deg)`,
+                        opacity: Math.max(0, Math.min(1, layer.opacity / 100)),
+                        mixBlendMode: layer.blendMode,
+                        filter: buildLayerFilterCss(layer),
+                        ...(maskCss
+                          ? {
+                              maskImage: maskCss,
+                              WebkitMaskImage: maskCss,
+                            }
+                          : {}),
+                      }}
+                    />
+                  );
+                })}
 
                 {/* Legibility Gradient Scrim */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/25 pointer-events-none z-[2]" />
@@ -513,6 +609,67 @@ export const Card3D: React.FC<Card3DProps> = ({
                 )}
                 {(card.cardEffect === 'fc-flame-aura' || card.frameStyle === 'fc-plasma-fire') && (
                   <div className="absolute inset-0 z-[6] pointer-events-none effect-fc-flame-aura mix-blend-screen opacity-85" />
+                )}
+
+                {/* Dynamic Tilt Particles (Gold Dust & Holographic Sparkles) */}
+                {sparkleLayerOpacity > 0 && (
+                  <div
+                    className="tilt-sparkle-layer z-[7] mix-blend-screen"
+                    aria-hidden="true"
+                    style={{ opacity: sparkleLayerOpacity }}
+                  >
+                    {TILT_SPARKLES.map((sp) => {
+                      const hue = Math.round(
+                        (pointerTilt.gx * 2.4 + pointerTilt.gy * 1.6 + sp.phase * 360 + (autoSpin ? spinDeg : 0)) % 360
+                      );
+                      const dx = sparkleParallaxX * sp.depth;
+                      const dy = sparkleParallaxY * sp.depth;
+                      const bg = useGoldSparkles
+                        ? sp.kind === 'glint'
+                          ? 'linear-gradient(135deg, #fffbeb 0%, #fde68a 45%, #f59e0b 100%)'
+                          : 'radial-gradient(circle, #fffbeb 0%, #fde047 55%, rgba(245,158,11,0) 100%)'
+                        : sp.kind === 'glint'
+                          ? `linear-gradient(135deg, #ffffff 0%, hsl(${hue}, 96%, 76%) 55%, hsl(${(hue + 58) % 360}, 92%, 72%) 100%)`
+                          : `radial-gradient(circle, #ffffff 0%, hsl(${hue}, 95%, 74%) 55%, transparent 100%)`;
+                      const glow = useGoldSparkles
+                        ? '0 0 8px rgba(253, 224, 71, 0.85)'
+                        : `0 0 8px hsla(${hue}, 95%, 72%, 0.85)`;
+                      const distToLight = Math.hypot(sp.x - pointerTilt.gx, sp.y - pointerTilt.gy);
+                      const localBoost = Math.max(0.28, 1 - distToLight / 88);
+                      const scaledSize = compact ? Math.max(3, sp.size * 0.72) : sp.size;
+                      return (
+                        <span
+                          key={sp.id}
+                          className={sp.kind === 'glint' ? 'tilt-holo-glint' : 'tilt-particle'}
+                          style={
+                            {
+                              left: `${sp.x}%`,
+                              top: `${sp.y}%`,
+                              width: `${scaledSize}px`,
+                              height: `${scaledSize}px`,
+                              background: bg,
+                              boxShadow: sp.kind === 'dot' ? glow : undefined,
+                              filter: sp.kind === 'glint' ? `drop-shadow(${glow})` : undefined,
+                              opacity: Math.min(1, localBoost * (0.45 + tiltEnergy * 0.85)),
+                              transform: `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0) rotate(${Math.round(sp.phase * 90 + pointerTilt.ry * 2)}deg) scale(${(0.75 + localBoost * 0.55).toFixed(2)})`,
+                              '--tp-dur': `${sp.duration}s`,
+                              '--tp-delay': `${sp.delay}s`,
+                            } as React.CSSProperties
+                          }
+                        />
+                      );
+                    })}
+                    {/* Sweeping prismatic sheen reacting directly to tilt angle */}
+                    <div
+                      className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+                      style={{
+                        opacity: Math.min(0.65, tiltEnergy * 0.72),
+                        background: useGoldSparkles
+                          ? `linear-gradient(${Math.round(115 + pointerTilt.ry * 1.8)}deg, transparent 22%, rgba(254,240,138,0.28) 46%, rgba(255,255,255,0.45) 50%, rgba(245,158,11,0.2) 54%, transparent 78%)`
+                          : `linear-gradient(${Math.round(115 + pointerTilt.ry * 2)}deg, transparent 20%, rgba(56,189,248,0.26) 40%, rgba(255,255,255,0.42) 50%, rgba(232,121,249,0.28) 60%, transparent 80%)`,
+                      }}
+                    />
+                  </div>
                 )}
               </div>
 

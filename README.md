@@ -19,32 +19,41 @@
 
 ## Características Principales
 
-### 1. Bóveda 3D y Álbumes Personales
-- Visualización de photocards con inclinación 3D reactiva al puntero, brillo holográfico dinámico, texturas en relieve y reverso interactivo con autógrafo digital, dedicatoria y enlaces musicales.
-- Filtrado por colección personal, cartas de amigos, favoritos locales y búsqueda por voz/texto.
+### 1. Bóveda 3D, Rareza y Álbumes Personales
+- Visualización de photocards (`Card3D`) con inclinación 3D reactiva tanto al puntero del ratón como a dispositivos táctiles (`onTouchMove`), **partículas doradas y destellos holográficos dinámicos** con efecto parallax que reaccionan al ángulo de inclinación, además de brillo holográfico, texturas en relieve y reverso interactivo con autógrafo digital, dedicatoria y enlaces musicales.
+- **Filtro de rareza en tiempo real** (`Todas`, `Mítica`, `Ultra Rara`, `Rara`, `Estándar`) con conteo dinámico compartido entre la Colección y el Mercado de Trueques (`src/utils/cardRarity.ts`).
+- Filtrado por colección personal, cartas de amigos, favoritos locales, álbumes y búsqueda por voz/texto.
+- **Modo Eclipse** opcional (fondo negro puro `#000000` y alto contraste OLED) para una experiencia de visualización inmersiva.
 - Respaldo offline-first mediante **IndexedDB** (`src/utils/offlineDb.ts`) para consultar cartas y favoritos incluso sin conexión a internet.
 
-### 2. Estudio de Diseño 3D (`StudioView`)
-- **Marcos y Formas Personalizables**: Formas geométricas y temáticas (`rectangulo`, `escudo`, `ticket`, `corazon`, `hexagono`, `polaroid`, `arco`, `estrella`, `octagono`, `nube`, `pergamino`, `visor`), temáticas festivas (Navidad, Halloween, San Valentín, Año Nuevo, Cumpleaños, Aniversario, Concierto) y carga de marcos propios en PNG/SVG (`CustomFrameStudio`).
-- **Texturas y Efectos Visuales**: Más de 25 texturas holográficas/metálicas y efectos (`sparkle-dust`, `prism-rays`, `aurora-glow`, `scanlines-crt`, `vignette-noir`, `cyber-glitch`, `rainbow-edge`, `confetti-shimmer`), además de generador/subida de texturas personalizadas (`CustomTextureStudio`).
-- **Filtros de Imagen y Stickers**: Ajuste fino de brillo, contraste, saturación, matiz, sepia y escala de grises; posicionamiento libre de stickers con escala y rotación, además de un creador propio de stickers (`StickerCreatorView`).
+### 2. Estudio de Diseño 3D (`StudioView`) y Compositor Multi-Imagen
+- **Compositor de Capas Multi-Imagen (`ImageLayersEditor`)**: Permite subir **4 o más imágenes** en lote (hasta 12 capas por carta), añadir capas desde URL o duplicar la foto base. Cada capa ofrece:
+  - Reordenamiento (`Subir` / `Bajar`), visibilidad (`Ocultar` / `Mostrar`), duplicado, nombre editable y eliminación.
+  - **Desvanecimiento (Fade / Máscaras)** en 6 direcciones (`Sin desvanecer`, `Abajo`, `Arriba`, `Izquierda`, `Derecha`, `Radial`) con slider de intensidad.
+  - **Modos de fusión** (`Normal`, `Trama`, `Superponer`, `Aclarar`, `Luz suave`, `Multiplicar`), opacidad, posición X/Y, escala (`25–250%`), rotación (`-180°` a `180°`) y ajustes individuales de brillo, contraste, saturación y desenfoque.
+  - Renderizado fiel tanto en vivo dentro de `Card3D` (con `mask-image`) como en exportación PNG/impresión (`src/utils/cardExporter.ts` con máscaras de gradiente en canvas offscreen).
+- **Marcos, Formas y Animaciones**: Formas geométricas y temáticas (`rectangulo`, `escudo`, `ticket`, `corazon`, `hexagono`, `polaroid`, `arco`, `estrella`, `octagono`, `nube`, `pergamino`, `visor`), marcos animados inspirados en colecciones FC (`fc-toty`, `fc-utoty`, `fc-icon`, `fc-record-breaker`, `fc-thunder`, `fc-plasma-fire`, `fireworks-gala`), temáticas festivas y carga de marcos propios en PNG/SVG (`CustomFrameStudio`).
+- **Acabados de Texto Metálicos y Holográficos**: Selector de color de texto y tres acabados animados adicionales (`oro`, `plata`, `holografico`).
+- **Texturas, Efectos y Fuegos Artificiales**: Más de 25 texturas holográficas/metálicas y efectos (`sparkle-dust`, `prism-rays`, `aurora-glow`, `scanlines-crt`, `vignette-noir`, `cyber-glitch`, `rainbow-edge`, `confetti-shimmer`, `fireworks`, `fc-lightning`, `fc-toty-crystals`, `fc-flame-aura`), además de generador/subida de texturas personalizadas (`CustomTextureStudio`).
+- **Filtros de Imagen y Stickers por Capa**: Catálogo ampliado de filtros con ajuste fino de brillo, contraste, saturación, matiz, sepia y escala de grises; posicionamiento libre de stickers sobre o **debajo del texto** (`over-text` / `under-text`), además de creador propio (`StickerCreatorView`).
 - **Modo Boleto de Concierto**: Integración de datos de gira, asiento/fila, canción favorita, audio ambiental y código QR único en el reverso.
 
 ### 3. Mercado de Trueques, Historial, Estadísticas y CSV (`TradeBazaarView`)
 - **Escaparate de Trueque**: Publicación de cartas repetidas con notas de búsqueda, categoría comunitaria, rareza (`Mítica`, `Ultra Rara`, `Rara`, `Estándar`) y ofertas con temporizador límite.
 - **Intercambio Atómico Verificado**: Cada propuesta genera un código único (`VER-XXXXXX`) y transfiere la propiedad de ambas cartas de forma atómica al aceptarse, o ejecuta regalos directos inmediatos.
-- **Historial Detallado y Filtros Visuales Tipo Chip**: Selector visual con conteo en vivo para filtrar instantáneamente por **Todos**, **Aceptados**, **Rechazados** y **Pendientes**, combinado con rango de fechas (hoy, 7 días, 30 días o rango personalizado) y búsqueda textual.
+- **Historial Detallado y Filtros Visuales Tipo Chip**: Selector visual con conteo en vivo para filtrar instantáneamente por **Todos**, **Aceptados**, **Rechazados** y **Pendientes**, combinado con selector de rango de fechas con calendario simple y búsqueda textual.
 - **Estadísticas de Trueque**: Panel analítico con tasa de aceptación, balance de flujo (enviados vs. recibidos, trueques vs. regalos), tiempo promedio de cierre, ranking de socios principales y gráficos interactivos (**Recharts**) de actividad por fecha y distribución por estado.
 - **Exportación a CSV**: Descarga del resumen completo (o de la vista filtrada) en formato `.csv` compatible con Excel y Google Sheets (codificación UTF-8 con BOM y protección contra inyección de fórmulas).
 
-### 4. Escáner QR, Impresión A4 y Carteles de Conciertos
+### 4. Escáner QR, Impresión A4, Tickets y Carteles de Conciertos
 - **Escáner QR (`ScannerModal`)**: Lectura mediante cámara en vivo o imagen subida usando `jsQR`, resolviendo cartas locales o del servidor por `id`, `serialCode` o `ticketCode`.
-- **Hoja de Impresión A4 (`PrintSheetModal`)**: Generación de láminas listas para imprimir con frente, reverso y código QR recortable.
-- **Carteles y Crónicas (`ConcertsView`)**: Tablero de eventos, setlists, reacciones de artistas y reproducción de audio ambiental (`soundEngine.ts`).
+- **Hoja de Impresión A4 (`PrintSheetModal`)**: Generación de láminas listas para imprimir con frente (incluyendo capas multi-imagen desvanecidas), reverso y código QR recortable, incluso sin sesión iniciada.
+- **Carteles y Estudio de Tickets (`ConcertsView`)**: Creación y carga de diseños propios de boletos de concierto listos para imprimir, setlists, reacciones y audio ambiental (`soundEngine.ts`).
 
-### 5. Chat en Tiempo Real, Autenticación Google y Google Drive
-- **Sala de Amigos y Mensajes Directos (`FriendsChatView`)**: Mensajería instantánea vía WebSocket (`/ws`) con capacidad para adjuntar y previsualizar photocards en 3D dentro del chat.
-- **Google Sign-In & Exportación a Drive (`googleDriveAuth.ts`, `DriveExportButton.tsx`)**: Inicio de sesión unificado con Firebase Auth (OAuth 2.0) y respaldo directo de creaciones o de la bóveda original hacia la carpeta `FanCard Studio` en Google Drive.
+### 5. Chat en Tiempo Real, Autenticación Google, Correo/WhatsApp y Drive
+- **Sala de Amigos y Mensajes Directos (`FriendsChatView`)**: Mensajería instantánea vía WebSocket (`/ws`) con capacidad para adjuntar y previsualizar photocards en 3D dentro del chat (habilitado tras iniciar sesión con Google).
+- **Compartir en Redes, WhatsApp y Correo (`SocialShareModal`)**: Envío rápido de enlaces y cartas desde el estudio o el inspector.
+- **Google Sign-In & Exportación a Drive (`googleDriveAuth.ts`, `DriveExportButton.tsx`)**: Inicio de sesión unificado con Firebase Auth (OAuth 2.0) y respaldo directo hacia Google Drive; cuando no hay sesión iniciada se ocultan los controles de Drive/sociales y se mantiene la exportación local para imprimir.
 
 ---
 
@@ -70,28 +79,32 @@
 ├── src/
 │   ├── assets/                   # Imágenes base para cartas, estadios y fondos
 │   ├── components/
-│   │   ├── Card3D.tsx            # Renderizado 3D interactivo (frente, reverso, QR, stickers, efectos)
+│   │   ├── Card3D.tsx            # Renderizado 3D interactivo (tilt táctil/ratón, partículas, capas, stickers)
+│   │   ├── ImageLayersEditor.tsx # Compositor multi-imagen (4+ capas, desvanecimiento, fusión y filtros)
 │   │   ├── StudioView.tsx        # Editor completo de photocards, filtros, marcos y boletos
 │   │   ├── CustomFrameStudio.tsx # Creador y carga de marcos personalizados
 │   │   ├── CustomTextureStudio.tsx # Generador y exportación PNG de texturas
 │   │   ├── StickerCreatorView.tsx# Estudio de stickers propios
-│   │   ├── TradeBazaarView.tsx   # Mercado de trueques, historial, chips, estadísticas y exportación CSV
+│   │   ├── TradeBazaarView.tsx   # Mercado de trueques, historial, calendario, estadísticas y CSV
 │   │   ├── CommunityLibraryView.tsx # Biblioteca comunitaria de cartas, marcos, texturas y fondos
-│   │   ├── ConcertsView.tsx      # Carteles y recuerdos de conciertos
+│   │   ├── ConcertsView.tsx      # Carteles, creador de tickets imprimibles y recuerdos de conciertos
 │   │   ├── FriendsChatView.tsx   # Chat grupal y mensajes directos en tiempo real
 │   │   ├── FriendsProfileView.tsx# Perfil de coleccionista y métricas del fan (FanStatsSection)
 │   │   ├── ScannerModal.tsx      # Escáner QR con cámara e importación de imagen
 │   │   └── PrintSheetModal.tsx   # Maquetación de hojas A4 imprimibles
 │   ├── types/
-│   │   └── kromacard.ts          # Contratos TypeScript de dominio (Photocard, TradeOffer, etc.)
+│   │   └── kromacard.ts          # Contratos TypeScript de dominio (Photocard, CardImageLayer, TradeOffer, etc.)
 │   ├── utils/
+│   │   ├── cardRarity.ts         # Clasificador y opciones de rareza compartidos (Colección y Trueques)
+│   │   ├── layerMasks.ts         # Generación de máscaras de desvanecimiento y filtros por capa
 │   │   ├── offlineDb.ts          # Capa IndexedDB para snapshots y favoritos offline
 │   │   ├── pushNotifications.ts  # Registro del Service Worker y suscripción pushManager
 │   │   ├── googleDriveAuth.ts    # Autenticación Google/Firebase y sincronización con Google Drive
-│   │   ├── cardExporter.ts       # Exportación de cartas en imagen PNG
+│   │   ├── cardExporter.ts       # Exportación de cartas PNG con capas desvanecidas y máscaras offscreen
 │   │   └── frameShapes.ts        # Definición geométrica SVG de formas y categorías
-│   ├── App.tsx                   # Orquestador principal, estado global y conexión WebSocket
+│   ├── App.tsx                   # Orquestador principal, filtro de rareza, estado global y WebSocket
 │   └── main.tsx                  # Punto de entrada React
+├── kromacard.tla.ts              # Especificación formal TLA+ para verificar invariantes de trueques y propiedad
 ├── server.ts                     # Servidor Express + WebSocket + Web Push + Vite SSR/SPA middleware
 ├── vite.config.ts                # Configuración de Vite, Tailwind y VitePWA
 ├── metadata.json                 # Metadatos y permisos del applet
@@ -100,13 +113,15 @@
 
 ---
 
-## Seguridad e Integridad
+## Seguridad, Integridad y Verificación Formal
 
-- **Validación de Imágenes y SVG Anti-XSS**: El servidor inspecciona cada `photoUrl`, firma SVG (`autographDataUrl`), marco o textura (`isSafeImageSource` / `isSafeSvgDataUrl`) bloqueando etiquetas peligrosas (`<script>`, `<foreignObject>`, `<iframe>`, manejadores `on*`, `javascript:`).
+- **Validación de Imágenes, Capas y SVG Anti-XSS**: El servidor inspecciona cada `photoUrl`, cada URL dentro de `imageLayers` (`sanitizeImageLayers`, máximo 12 capas con límites numéricos acotados), firma SVG (`autographDataUrl`), marco o textura (`isSafeImageSource` / `isSafeSvgDataUrl`) bloqueando etiquetas peligrosas (`<script>`, `<foreignObject>`, `<iframe>`, manejadores `on*`, `javascript:`).
+- **Listas Blancas en API y Propiedad Protegida**: `POST /api/cards`, `PUT /api/cards/:id`, `POST /api/albums` y `PUT /api/albums/:id` aceptan únicamente campos mutables permitidos, protegiendo `ownerId`, `creatorId`, `serialCode`, `likes` y `createdAt`.
+- **Verificación Formal con TLA-ts (`kromacard.tla.ts`)**: Modelo ejecutable (`npx tla -deadlock kromacard.tla.ts`) que comprueba invariantes clave de seguridad (`NoSelfTrade`, `ValidPendingSwap`, `NoDanglingPendingTrade`, `NoInvalidActionAccepted`, `ProtectedCardOwnership`, `ClientChecksResOk`).
 - **Validación de Suscripciones Push**: Las suscripciones `pushManager` se validan exigiendo esquema `https:` público y claves criptográficas `p256dh` y `auth` válidas.
 - **Protección en Exportación CSV**: Los valores exportados escapan comillas/saltos de línea conforme a RFC 4180 y neutralizan prefijos de inyección de fórmulas (`=`, `+`, `-`, `@`) en hojas de cálculo.
 - **Verificación de Identidad Google**: `/api/auth/google` verifica el `idToken` de Firebase o el `accessToken` OAuth contra los endpoints oficiales de Google antes de crear o vincular un perfil de coleccionista.
-- **Intercambio Atómico de Cartas**: Al aceptar un trueque, el servidor comprueba que ambos usuarios sigan siendo propietarios de sus respectivas cartas antes de transferirlas simultáneamente.
+- **Intercambio Atómico de Cartas**: Al aceptar un trueque, el servidor comprueba que ambos usuarios sigan siendo propietarios de sus respectivas cartas antes de transferirlas simultáneamente y cancela automáticamente otros trueques pendientes en conflicto (`cancelPendingTradesForCards`).
 
 ---
 

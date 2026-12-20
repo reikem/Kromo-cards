@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import type {
   Album,
+  CardImageLayer,
   CardStat,
   CardVisualEffect,
   CelebrationTheme,
@@ -77,6 +78,7 @@ import { Card3D, type DroppedStickerPayload } from './Card3D';
 import { CustomFrameStudio } from './CustomFrameStudio';
 import { CustomTextureStudio, exportTextureImageAsPng } from './CustomTextureStudio';
 import { DriveExportButton } from './DriveExportButton';
+import { ImageLayersEditor } from './ImageLayersEditor';
 import { ImageSourceSection } from './ImageSourceSection';
 import { SocialShareModal } from './SocialShareModal';
 import { StudioTutorial } from './StudioTutorial';
@@ -223,6 +225,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   );
   const [editionLabel, setEditionLabel] = useState(editingCard?.editionLabel || 'Edición Única #01');
   const [photoUrl, setPhotoUrl] = useState(editingCard?.photoUrl || DEFAULT_PHOTO);
+  const [imageLayers, setImageLayers] = useState<CardImageLayer[]>(editingCard?.imageLayers || []);
   const [albumId, setAlbumId] = useState(editingCard?.albumId || albums[0]?.id || 'alb-spheres');
   const [visibility, setVisibility] = useState<VisibilityMode>(editingCard?.visibility || 'public');
   const [tradeable, setTradeable] = useState(editingCard?.tradeable ?? true);
@@ -421,21 +424,25 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   const handleSaveCustomFilter = async () => {
     const name = newFilterName.trim() || `Filtro ${currentUser.displayName.split(' ')[0]}`;
-    const created = await onCreateFilter({
-      ...selectedFilter,
-      name,
-      authorId: currentUser.id,
-      authorName: currentUser.displayName,
-      isPublic: shareFilterPublic,
-    });
-    setSelectedFilter(created);
-    setNewFilterName('');
-    setShowFilterBuilder(false);
-    onNotifyToast(
-      shareFilterPublic
-        ? `Filtro "${created.name}" creado y compartido con la comunidad.`
-        : `Filtro "${created.name}" guardado en tu estudio.`
-    );
+    try {
+      const created = await onCreateFilter({
+        ...selectedFilter,
+        name,
+        authorId: currentUser.id,
+        authorName: currentUser.displayName,
+        isPublic: shareFilterPublic,
+      });
+      setSelectedFilter(created);
+      setNewFilterName('');
+      setShowFilterBuilder(false);
+      onNotifyToast(
+        shareFilterPublic
+          ? `Filtro "${created.name}" creado y compartido con la comunidad.`
+          : `Filtro "${created.name}" guardado en tu estudio.`
+      );
+    } catch {
+      // toast already shown by App.tsx
+    }
   };
 
   const handleAddSticker = (
@@ -593,6 +600,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     eventDate,
     editionLabel,
     photoUrl,
+    imageLayers,
     frameStyle,
     frameShape,
     customFrameId,
@@ -835,6 +843,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 setPhotoUrl(dataUrl);
                 onNotifyToast('Foto cargada en el lienzo 3D.');
               }}
+              onNotifyToast={onNotifyToast}
+            />
+
+            <ImageLayersEditor
+              layers={imageLayers}
+              basePhotoUrl={photoUrl}
+              onChange={setImageLayers}
               onNotifyToast={onNotifyToast}
             />
 
@@ -1858,8 +1873,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <span className="font-semibold text-slate-200 flex items-center gap-2">
                         <span>Tus Stickers y Comunidad</span>
                         {newStickerIds.length > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-bold">
-                            Nuevos marcados en verde
+                          <span className="text-xs font-medium text-emerald-300">
+                            · {newStickerIds.length} nuevos
                           </span>
                         )}
                       </span>

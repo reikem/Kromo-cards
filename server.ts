@@ -154,6 +154,57 @@ function isSafeImageSource(url?: string): boolean {
   }
 }
 
+const VALID_BLEND_MODES = new Set([
+  'normal',
+  'screen',
+  'overlay',
+  'multiply',
+  'lighten',
+  'soft-light',
+]);
+const VALID_FADE_DIRS = new Set(['none', 'bottom', 'top', 'left', 'right', 'radial']);
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  const num = typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+  return Math.max(min, Math.min(max, num));
+}
+
+function sanitizeImageLayers(raw: unknown): NonNullable<Photocard['imageLayers']> {
+  if (!Array.isArray(raw)) return [];
+  const safe: NonNullable<Photocard['imageLayers']> = [];
+  for (const item of raw.slice(0, 12)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const url = typeof obj.url === 'string' ? obj.url.trim() : '';
+    if (!isSafeImageSource(url)) continue;
+    const blend = typeof obj.blendMode === 'string' && VALID_BLEND_MODES.has(obj.blendMode)
+      ? (obj.blendMode as NonNullable<Photocard['imageLayers']>[number]['blendMode'])
+      : 'normal';
+    const fade = typeof obj.fadeDirection === 'string' && VALID_FADE_DIRS.has(obj.fadeDirection)
+      ? (obj.fadeDirection as NonNullable<Photocard['imageLayers']>[number]['fadeDirection'])
+      : 'none';
+    safe.push({
+      id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 64) : `layer-${Date.now()}-${safe.length}`,
+      name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim().slice(0, 40) : `Capa ${safe.length + 1}`,
+      url,
+      visible: obj.visible !== false,
+      x: clampNum(obj.x, 0, 100, 50),
+      y: clampNum(obj.y, 0, 100, 50),
+      scale: clampNum(obj.scale, 0.25, 2.5, 1),
+      rotation: clampNum(obj.rotation, -180, 180, 0),
+      opacity: clampNum(obj.opacity, 0, 100, 100),
+      blendMode: blend,
+      fadeDirection: fade,
+      fadeStrength: clampNum(obj.fadeStrength, 0, 100, 0),
+      brightness: clampNum(obj.brightness, 40, 180, 100),
+      contrast: clampNum(obj.contrast, 40, 180, 100),
+      saturate: clampNum(obj.saturate, 0, 220, 100),
+      blur: clampNum(obj.blur, 0, 12, 0),
+    });
+  }
+  return safe;
+}
+
 function createSeedData(): BootstrapPayload {
   const users: CollectorUser[] = [
     {
@@ -1364,6 +1415,50 @@ async function startServer() {
     ws.send(JSON.stringify({ event: 'ws:connected', payload: { timestamp: new Date().toISOString() } }));
   });
 
+  const makeUniqueId = (prefix: string) =>
+    `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const cancelPendingTradesForCards = (
+    cardIds: string[],
+    reason: string,
+    excludeTradeId?: string
+  ) => {
+    const idSet = new Set(cardIds.filter(Boolean));
+    if (idSet.size === 0) return;
+    const nowIso = new Date().toISOString();
+    for (const pending of store.trades) {
+      if (pending.status !== 'pending' || pending.id === excludeTradeId) continue;
+      const touchesRequested = idSet.has(pending.requestedCardId);
+      const touchesOffered = pending.offeredCardId ? idSet.has(pending.offeredCardId) : false;
+      if (!touchesRequested && !touchesOffered) continue;
+
+      pending.status = 'declined';
+      pending.resolvedAt = nowIso;
+      const notif: RealtimeNotification = {
+        id: makeUniqueId('notif'),
+        userId: pending.fromUserId,
+        title: 'Trueque cancelado automáticamente',
+        message: `${reason} (${pending.verificationCode}).`,
+        kind: 'trade',
+        relatedCardId: pending.requestedCardId,
+        relatedTradeId: pending.id,
+        read: false,
+        createdAt: nowIso,
+      };
+      store.notifications.unshift(notif);
+      broadcast('trade:updated', pending);
+      broadcast('notification:new', notif);
+      void sendWebPushToUser(pending.fromUserId, {
+        title: notif.title,
+        body: notif.message,
+        kind: 'trade',
+        tradeId: pending.id,
+        url: '/?tab=bazaar',
+        tag: `kromacard-trade-${pending.id}`,
+      });
+    }
+  };
+
   // Bootstrap endpoint
   app.get('/api/bootstrap', (_req, res) => {
     res.json(store);
@@ -1410,12 +1505,21 @@ async function startServer() {
     if (body.backBackdropUrl && !isSafeImageSource(body.backBackdropUrl)) {
       return res.status(400).json({ error: 'El fondo del reverso no es válido.' });
     }
+    const requestedId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : '';
+    const existingIdx = requestedId ? store.cards.findIndex((c) => c.id === requestedId) : -1;
+    const existingCard = existingIdx >= 0 ? store.cards[existingIdx] : undefined;
+    if (existingCard && existingCard.ownerId !== body.ownerId) {
+      return res.status(403).json({ error: 'No tienes permiso para sobrescribir la photocard de otro usuario.' });
+    }
+
     const newCard: Photocard = {
-      id: body.id || `card-${Date.now()}`,
-      serialCode: body.serialCode || `KRM-${Math.floor(1000 + Math.random() * 9000)}`,
-      ownerId: body.ownerId,
-      creatorId: body.creatorId || body.ownerId,
-      albumId: body.albumId || store.albums[0]?.id || 'alb-spheres',
+      id: existingCard ? existingCard.id : requestedId || makeUniqueId('card'),
+      serialCode: existingCard
+        ? existingCard.serialCode
+        : body.serialCode || `KRM-${Math.floor(1000 + Math.random() * 9000)}`,
+      ownerId: existingCard ? existingCard.ownerId : body.ownerId,
+      creatorId: existingCard ? existingCard.creatorId : body.creatorId || body.ownerId,
+      albumId: body.albumId || existingCard?.albumId || store.albums[0]?.id || 'alb-spheres',
       visibility: body.visibility || 'public',
       tradeable: body.tradeable ?? true,
       tradeWishNote: body.tradeWishNote,
@@ -1430,6 +1534,7 @@ async function startServer() {
       eventDate: String(body.eventDate || new Date().toLocaleDateString('es-ES')).slice(0, 40),
       editionLabel: String(body.editionLabel || 'Edición Especial #01').slice(0, 60),
       photoUrl: body.photoUrl,
+      imageLayers: sanitizeImageLayers(body.imageLayers),
       frameStyle: body.frameStyle || 'holo',
       frameShape: body.frameShape || 'rectangulo',
       customFrameId: body.customFrameId,
@@ -1442,6 +1547,8 @@ async function startServer() {
       texture: body.texture || 'prism',
       customTextureUrl: body.customTextureUrl,
       shineIntensity: typeof body.shineIntensity === 'number' ? body.shineIntensity : 80,
+      textColor: body.textColor,
+      textFinish: body.textFinish,
       filterId: body.filterId || 'filter-original',
       filterSnapshot: body.filterSnapshot || store.filters[0],
       stickers: Array.isArray(body.stickers) ? body.stickers : [],
@@ -1453,27 +1560,27 @@ async function startServer() {
       musicPlatformLabel: body.musicPlatformLabel,
       authorMessage: body.authorMessage || '',
       concert: body.concert,
-      likes: 0,
-      createdAt: new Date().toISOString(),
+      likes: existingCard ? existingCard.likes : 0,
+      createdAt: existingCard ? existingCard.createdAt : new Date().toISOString(),
     };
 
-    const existingIdx = store.cards.findIndex((c) => c.id === newCard.id);
     if (existingIdx >= 0) {
       store.cards[existingIdx] = newCard;
     } else {
       store.cards.unshift(newCard);
     }
     saveStore();
-    broadcast('card:created', newCard);
-    return res.status(201).json(newCard);
+    broadcast(existingIdx >= 0 ? 'card:updated' : 'card:created', newCard);
+    return res.status(existingIdx >= 0 ? 200 : 201).json(newCard);
   });
 
-  // Update card (visibility, album, likes, tradeable, details)
+  // Update card (whitelisted mutable fields; protects ownership, likes, serialCode, createdAt)
   app.put('/api/cards/:id', (req, res) => {
     const idx = store.cards.findIndex((c) => c.id === req.params.id);
     if (idx < 0) {
       return res.status(404).json({ error: 'Photocard no encontrada.' });
     }
+    const current = store.cards[idx];
     const patch = req.body as Partial<Photocard>;
     if (patch.photoUrl !== undefined && !isSafeImageSource(patch.photoUrl)) {
       return res.status(400).json({ error: 'La imagen principal no es válida.' });
@@ -1490,20 +1597,76 @@ async function startServer() {
     if (patch.backBackdropUrl !== undefined && patch.backBackdropUrl !== '' && !isSafeImageSource(patch.backBackdropUrl)) {
       return res.status(400).json({ error: 'El fondo del reverso no es válido.' });
     }
-    const updated: Photocard = { ...store.cards[idx], ...patch, id: store.cards[idx].id };
+    const updated: Photocard = {
+      ...current,
+      ...(patch.albumId !== undefined ? { albumId: patch.albumId } : {}),
+      ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+      ...(patch.tradeable !== undefined ? { tradeable: Boolean(patch.tradeable) } : {}),
+      ...(patch.tradeWishNote !== undefined ? { tradeWishNote: patch.tradeWishNote } : {}),
+      ...(patch.tradeCategory !== undefined ? { tradeCategory: patch.tradeCategory } : {}),
+      ...(patch.tradeExpiresAt !== undefined ? { tradeExpiresAt: patch.tradeExpiresAt } : {}),
+      ...(patch.title !== undefined ? { title: String(patch.title).slice(0, 120) } : {}),
+      ...(patch.subtitle !== undefined ? { subtitle: String(patch.subtitle).slice(0, 140) } : {}),
+      ...(patch.ratingOrBadge !== undefined ? { ratingOrBadge: String(patch.ratingOrBadge).slice(0, 10) } : {}),
+      ...(patch.categoryLabel !== undefined ? { categoryLabel: String(patch.categoryLabel).slice(0, 14) } : {}),
+      ...(patch.countryFlag !== undefined ? { countryFlag: String(patch.countryFlag).slice(0, 8) } : {}),
+      ...(patch.location !== undefined ? { location: String(patch.location).slice(0, 100) } : {}),
+      ...(patch.eventDate !== undefined ? { eventDate: String(patch.eventDate).slice(0, 40) } : {}),
+      ...(patch.editionLabel !== undefined ? { editionLabel: String(patch.editionLabel).slice(0, 60) } : {}),
+      ...(patch.photoUrl !== undefined ? { photoUrl: patch.photoUrl } : {}),
+      ...(patch.imageLayers !== undefined ? { imageLayers: sanitizeImageLayers(patch.imageLayers) } : {}),
+      ...(patch.frameStyle !== undefined ? { frameStyle: patch.frameStyle } : {}),
+      ...(patch.frameShape !== undefined ? { frameShape: patch.frameShape } : {}),
+      ...(patch.customFrameId !== undefined ? { customFrameId: patch.customFrameId } : {}),
+      ...(patch.customFrameUrl !== undefined ? { customFrameUrl: patch.customFrameUrl } : {}),
+      ...(patch.customFrameMode !== undefined ? { customFrameMode: patch.customFrameMode } : {}),
+      ...(patch.frameCelebration !== undefined ? { frameCelebration: patch.frameCelebration } : {}),
+      ...(patch.cardEffect !== undefined ? { cardEffect: patch.cardEffect } : {}),
+      ...(patch.primaryColor !== undefined ? { primaryColor: patch.primaryColor } : {}),
+      ...(patch.secondaryColor !== undefined ? { secondaryColor: patch.secondaryColor } : {}),
+      ...(patch.texture !== undefined ? { texture: patch.texture } : {}),
+      ...(patch.customTextureUrl !== undefined ? { customTextureUrl: patch.customTextureUrl } : {}),
+      ...(typeof patch.shineIntensity === 'number' ? { shineIntensity: patch.shineIntensity } : {}),
+      ...(patch.textColor !== undefined ? { textColor: patch.textColor } : {}),
+      ...(patch.textFinish !== undefined ? { textFinish: patch.textFinish } : {}),
+      ...(patch.filterId !== undefined ? { filterId: patch.filterId } : {}),
+      ...(patch.filterSnapshot !== undefined ? { filterSnapshot: patch.filterSnapshot } : {}),
+      ...(Array.isArray(patch.stickers) ? { stickers: patch.stickers } : {}),
+      ...(Array.isArray(patch.stats) ? { stats: patch.stats } : {}),
+      ...(patch.autographDataUrl !== undefined ? { autographDataUrl: patch.autographDataUrl } : {}),
+      ...(patch.backBackdropUrl !== undefined ? { backBackdropUrl: patch.backBackdropUrl } : {}),
+      ...(patch.youtubeUrl !== undefined ? { youtubeUrl: patch.youtubeUrl } : {}),
+      ...(patch.musicLinkUrl !== undefined ? { musicLinkUrl: patch.musicLinkUrl } : {}),
+      ...(patch.musicPlatformLabel !== undefined ? { musicPlatformLabel: patch.musicPlatformLabel } : {}),
+      ...(patch.authorMessage !== undefined ? { authorMessage: patch.authorMessage } : {}),
+      ...(patch.concert !== undefined ? { concert: patch.concert } : {}),
+      id: current.id,
+      ownerId: current.ownerId,
+      creatorId: current.creatorId,
+      serialCode: current.serialCode,
+      likes: current.likes,
+      createdAt: current.createdAt,
+    };
     store.cards[idx] = updated;
+    if (updated.tradeable === false) {
+      cancelPendingTradesForCards([updated.id], 'Una carta del trueque ya no está disponible para intercambio');
+    }
     saveStore();
     broadcast('card:updated', updated);
     return res.json(updated);
   });
 
-  // Delete card
+  // Delete card (also cancels dangling pending trades referencing it)
   app.delete('/api/cards/:id', (req, res) => {
-    const exists = store.cards.some((c) => c.id === req.params.id);
-    if (!exists) {
+    const target = store.cards.find((c) => c.id === req.params.id);
+    if (!target) {
       return res.status(404).json({ error: 'Photocard no encontrada.' });
     }
     store.cards = store.cards.filter((c) => c.id !== req.params.id);
+    cancelPendingTradesForCards(
+      [req.params.id],
+      `La carta "${target.title}" fue eliminada`
+    );
     saveStore();
     broadcast('card:deleted', { id: req.params.id });
     return res.json({ ok: true });
@@ -1515,16 +1678,19 @@ async function startServer() {
     if (!body.title || !body.ownerId) {
       return res.status(400).json({ error: 'Título y propietario requeridos.' });
     }
+    if (body.coverPhotoUrl !== undefined && body.coverPhotoUrl !== '' && !isSafeImageSource(body.coverPhotoUrl)) {
+      return res.status(400).json({ error: 'La portada del álbum no es válida.' });
+    }
     const album: Album = {
-      id: body.id || `alb-${Date.now()}`,
-      title: body.title,
-      description: body.description || '',
+      id: makeUniqueId('alb'),
+      title: String(body.title).slice(0, 100),
+      description: String(body.description || '').slice(0, 300),
       ownerId: body.ownerId,
       visibility: body.visibility || 'public',
       category: body.category || 'concert',
       coverPhotoUrl: body.coverPhotoUrl || '/src/assets/images/kpop_concert_crowd_1795353654618.jpg',
-      location: body.location || 'Ubicación personal',
-      dateLabel: body.dateLabel || new Date().toLocaleDateString('es-ES'),
+      location: String(body.location || 'Ubicación personal').slice(0, 100),
+      dateLabel: String(body.dateLabel || new Date().toLocaleDateString('es-ES')).slice(0, 40),
       createdAt: new Date().toISOString(),
     };
     store.albums.unshift(album);
@@ -1538,7 +1704,24 @@ async function startServer() {
     if (idx < 0) {
       return res.status(404).json({ error: 'Álbum no encontrado.' });
     }
-    store.albums[idx] = { ...store.albums[idx], ...req.body, id: store.albums[idx].id };
+    const current = store.albums[idx];
+    const patch = req.body as Partial<Album>;
+    if (patch.coverPhotoUrl !== undefined && patch.coverPhotoUrl !== '' && !isSafeImageSource(patch.coverPhotoUrl)) {
+      return res.status(400).json({ error: 'La portada del álbum no es válida.' });
+    }
+    store.albums[idx] = {
+      ...current,
+      ...(patch.title !== undefined ? { title: String(patch.title).slice(0, 100) } : {}),
+      ...(patch.description !== undefined ? { description: String(patch.description).slice(0, 300) } : {}),
+      ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+      ...(patch.category !== undefined ? { category: patch.category } : {}),
+      ...(patch.coverPhotoUrl !== undefined ? { coverPhotoUrl: patch.coverPhotoUrl } : {}),
+      ...(patch.location !== undefined ? { location: String(patch.location).slice(0, 100) } : {}),
+      ...(patch.dateLabel !== undefined ? { dateLabel: String(patch.dateLabel).slice(0, 40) } : {}),
+      id: current.id,
+      ownerId: current.ownerId,
+      createdAt: current.createdAt,
+    };
     saveStore();
     broadcast('album:updated', store.albums[idx]);
     return res.json(store.albums[idx]);
@@ -1550,8 +1733,11 @@ async function startServer() {
     if (!body.title || !body.photoUrl || !body.ownerId) {
       return res.status(400).json({ error: 'Título, foto y usuario requeridos.' });
     }
+    if (!isSafeImageSource(body.photoUrl)) {
+      return res.status(400).json({ error: 'La imagen del cartel no es válida.' });
+    }
     const banner: ConcertBanner = {
-      id: `ban-${Date.now()}`,
+      id: makeUniqueId('ban'),
       ownerId: body.ownerId,
       ownerName: body.ownerName || 'Fan',
       title: body.title,
@@ -1610,8 +1796,11 @@ async function startServer() {
     if (!body.name || !body.content) {
       return res.status(400).json({ error: 'Nombre y contenido de sticker requeridos.' });
     }
+    if (Boolean(body.isImage) && !isSafeImageSource(body.content)) {
+      return res.status(400).json({ error: 'La imagen o SVG del sticker no es válida.' });
+    }
     const sticker: CustomSticker = {
-      id: `stk-${Date.now()}`,
+      id: makeUniqueId('stk'),
       name: String(body.name).slice(0, 60),
       content: body.content,
       isImage: Boolean(body.isImage),
@@ -2143,22 +2332,35 @@ async function startServer() {
     if (!fromUserId || !toUserId || !requestedCardId || !type) {
       return res.status(400).json({ error: 'Datos de intercambio incompletos.' });
     }
+    if (type !== 'swap' && type !== 'gift') {
+      return res.status(400).json({ error: 'Tipo de operación inválido. Usa "swap" o "gift".' });
+    }
+    if (fromUserId === toUserId) {
+      return res.status(400).json({ error: 'No puedes proponer un trueque o regalo a ti mismo.' });
+    }
+    const fromUser = store.users.find((u) => u.id === fromUserId);
+    const toUser = store.users.find((u) => u.id === toUserId);
+    if (!fromUser || !toUser) {
+      return res.status(404).json({ error: 'Uno de los coleccionistas no existe.' });
+    }
     const targetCard = store.cards.find((c) => c.id === requestedCardId);
     if (!targetCard) {
       return res.status(404).json({ error: 'Carta solicitada no encontrada.' });
     }
-    const fromUser = store.users.find((u) => u.id === fromUserId);
     const verificationCode = `VER-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    // If gift: immediately transfer offeredCardId to toUserId
-    if (type === 'gift' && offeredCardId) {
+    // Gift: strictly require offeredCardId owned by fromUserId (never fall through to swap)
+    if (type === 'gift') {
+      if (!offeredCardId) {
+        return res.status(400).json({ error: 'Debes seleccionar una carta para enviar de regalo.' });
+      }
       const giftedIdx = store.cards.findIndex((c) => c.id === offeredCardId && c.ownerId === fromUserId);
       if (giftedIdx < 0) {
         return res.status(400).json({ error: 'No eres propietario de la carta para regalar.' });
       }
       store.cards[giftedIdx] = { ...store.cards[giftedIdx], ownerId: toUserId };
       const giftTrade: TradeOffer = {
-        id: `trd-${Date.now()}`,
+        id: makeUniqueId('trd'),
         type: 'gift',
         fromUserId,
         toUserId,
@@ -2171,13 +2373,19 @@ async function startServer() {
         resolvedAt: new Date().toISOString(),
       };
       store.trades.unshift(giftTrade);
+      cancelPendingTradesForCards(
+        [offeredCardId],
+        `La carta "${store.cards[giftedIdx].title}" fue regalada a otro coleccionista`,
+        giftTrade.id
+      );
       const notif: RealtimeNotification = {
-        id: `notif-${Date.now()}`,
+        id: makeUniqueId('notif'),
         userId: toUserId,
         title: 'Recibiste un regalo verificado',
-        message: `${fromUser?.displayName || 'Un fan'} te regaló "${store.cards[giftedIdx].title}" (${verificationCode}).`,
+        message: `${fromUser.displayName} te regaló "${store.cards[giftedIdx].title}" (${verificationCode}).`,
         kind: 'gift',
         relatedCardId: offeredCardId,
+        relatedTradeId: giftTrade.id,
         read: false,
         createdAt: new Date().toISOString(),
       };
@@ -2197,8 +2405,38 @@ async function startServer() {
       return res.status(201).json(giftTrade);
     }
 
+    // Swap: strictly validate both cards, distinctness, tradeable flag, and ownership
+    if (!offeredCardId) {
+      return res.status(400).json({ error: 'Debes ofrecer una carta para proponer un trueque.' });
+    }
+    if (offeredCardId === requestedCardId) {
+      return res.status(400).json({ error: 'La carta ofrecida y la solicitada deben ser distintas.' });
+    }
+    if (targetCard.ownerId !== toUserId) {
+      return res.status(409).json({ error: 'La carta solicitada ya no pertenece al destinatario.' });
+    }
+    if (targetCard.tradeable === false) {
+      return res.status(400).json({ error: 'La carta solicitada no está disponible para trueque.' });
+    }
+    const offeredCard = store.cards.find((c) => c.id === offeredCardId && c.ownerId === fromUserId);
+    if (!offeredCard) {
+      return res.status(400).json({ error: 'No eres propietario de la carta ofrecida.' });
+    }
+    const duplicatePending = store.trades.some(
+      (t) =>
+        t.status === 'pending' &&
+        t.type === 'swap' &&
+        t.fromUserId === fromUserId &&
+        t.toUserId === toUserId &&
+        t.offeredCardId === offeredCardId &&
+        t.requestedCardId === requestedCardId
+    );
+    if (duplicatePending) {
+      return res.status(409).json({ error: 'Ya existe una propuesta pendiente idéntica para estas cartas.' });
+    }
+
     const offer: TradeOffer = {
-      id: `trd-${Date.now()}`,
+      id: makeUniqueId('trd'),
       type: 'swap',
       fromUserId,
       toUserId,
@@ -2212,10 +2450,10 @@ async function startServer() {
     store.trades.unshift(offer);
 
     const notif: RealtimeNotification = {
-      id: `notif-${Date.now()}`,
+      id: makeUniqueId('notif'),
       userId: toUserId,
       title: 'Nueva solicitud de trueque seguro',
-      message: `${fromUser?.displayName || 'Un coleccionista'} quiere intercambiar por "${targetCard.title}" (${verificationCode}).`,
+      message: `${fromUser.displayName} quiere intercambiar por "${targetCard.title}" (${verificationCode}).`,
       kind: 'trade',
       relatedCardId: requestedCardId,
       relatedTradeId: offer.id,
@@ -2237,9 +2475,12 @@ async function startServer() {
     return res.status(201).json(offer);
   });
 
-  // Accept or Decline Trade (atomic ownership swap!)
+  // Accept or Decline Trade (strict action validation + atomic ownership swap + cleanup!)
   app.post('/api/trades/:id/respond', (req, res) => {
-    const { action, actorUserId } = req.body as { action: 'accept' | 'decline'; actorUserId: string };
+    const { action, actorUserId } = req.body as { action?: string; actorUserId?: string };
+    if (action !== 'accept' && action !== 'decline') {
+      return res.status(400).json({ error: 'Acción inválida. Debe ser "accept" o "decline".' });
+    }
     const idx = store.trades.findIndex((t) => t.id === req.params.id);
     if (idx < 0) {
       return res.status(404).json({ error: 'Oferta de trueque no encontrada.' });
@@ -2248,7 +2489,7 @@ async function startServer() {
     if (trade.status !== 'pending') {
       return res.status(400).json({ error: 'Este intercambio ya fue procesado.' });
     }
-    if (trade.toUserId !== actorUserId) {
+    if (!actorUserId || trade.toUserId !== actorUserId) {
       return res.status(403).json({ error: 'Solo el destinatario puede confirmar este trueque.' });
     }
 
@@ -2256,12 +2497,13 @@ async function startServer() {
       trade.status = 'declined';
       trade.resolvedAt = new Date().toISOString();
       const notif: RealtimeNotification = {
-        id: `notif-${Date.now()}`,
+        id: makeUniqueId('notif'),
         userId: trade.fromUserId,
         title: 'Trueque rechazado',
         message: `La solicitud ${trade.verificationCode} fue declinada.`,
         kind: 'trade',
         relatedCardId: trade.requestedCardId,
+        relatedTradeId: trade.id,
         read: false,
         createdAt: new Date().toISOString(),
       };
@@ -2280,13 +2522,27 @@ async function startServer() {
       return res.json(trade);
     }
 
+    if (
+      trade.fromUserId === trade.toUserId ||
+      !trade.offeredCardId ||
+      trade.offeredCardId === trade.requestedCardId
+    ) {
+      trade.status = 'declined';
+      trade.resolvedAt = new Date().toISOString();
+      saveStore();
+      broadcast('trade:updated', trade);
+      return res.status(409).json({ error: 'La solicitud de trueque no es válida y fue cancelada.' });
+    }
+
     // Verify ownership of both cards before atomic swap
     const reqCardIdx = store.cards.findIndex((c) => c.id === trade.requestedCardId && c.ownerId === trade.toUserId);
-    const offCardIdx = trade.offeredCardId
-      ? store.cards.findIndex((c) => c.id === trade.offeredCardId && c.ownerId === trade.fromUserId)
-      : -1;
+    const offCardIdx = store.cards.findIndex((c) => c.id === trade.offeredCardId && c.ownerId === trade.fromUserId);
 
     if (reqCardIdx < 0 || offCardIdx < 0) {
+      trade.status = 'declined';
+      trade.resolvedAt = new Date().toISOString();
+      saveStore();
+      broadcast('trade:updated', trade);
       return res.status(409).json({ error: 'Una de las cartas ya cambió de dueño.' });
     }
 
@@ -2295,23 +2551,31 @@ async function startServer() {
     trade.status = 'completed';
     trade.resolvedAt = new Date().toISOString();
 
+    cancelPendingTradesForCards(
+      [trade.requestedCardId, trade.offeredCardId],
+      'Una de las cartas involucradas ya se intercambió en otro trueque',
+      trade.id
+    );
+
     const notifFrom: RealtimeNotification = {
-      id: `notif-${Date.now()}-a`,
+      id: makeUniqueId('notif'),
       userId: trade.fromUserId,
       title: '¡Trueque verificado y completado!',
       message: `Recibiste "${store.cards[reqCardIdx].title}" en tu bóveda (${trade.verificationCode}).`,
       kind: 'trade',
       relatedCardId: trade.requestedCardId,
+      relatedTradeId: trade.id,
       read: false,
       createdAt: new Date().toISOString(),
     };
     const notifTo: RealtimeNotification = {
-      id: `notif-${Date.now()}-b`,
+      id: makeUniqueId('notif'),
       userId: trade.toUserId,
       title: 'Intercambio exitoso',
       message: `Recibiste "${store.cards[offCardIdx].title}" en tu colección (${trade.verificationCode}).`,
       kind: 'trade',
       relatedCardId: trade.offeredCardId,
+      relatedTradeId: trade.id,
       read: false,
       createdAt: new Date().toISOString(),
     };

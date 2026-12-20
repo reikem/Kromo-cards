@@ -1272,7 +1272,7 @@ export const Inspector3DModal: React.FC<Inspector3DModalProps> = ({
                     <div
                       key={i}
                       className={`flex-1 rounded-full transition-all duration-200 ${
-                        isPlayingAudio ? 'bg-sky-400 animate-pulse' : 'bg-white/15'
+                        isPlayingAudio ? 'bg-sky-400' : 'bg-white/15'
                       }`}
                       style={{
                         height: isPlayingAudio ? `${h}px` : `${Math.max(4, h * 0.45)}px`,

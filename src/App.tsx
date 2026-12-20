@@ -72,6 +72,11 @@ import {
   saveFavoriteCard,
 } from './utils/offlineDb';
 import {
+  getCardRarity,
+  RARITY_OPTIONS,
+  type CardRarityTier,
+} from './utils/cardRarity';
+import {
   dispatchServiceWorkerTradeNotification,
   fetchVapidPublicKey,
   getPushPermissionState,
@@ -252,6 +257,7 @@ export default function App() {
   // Filtering in Vault
   const [vaultScope, setVaultScope] = useState<'all' | 'mine' | 'friends' | 'favorites'>('all');
   const [albumFilterId, setAlbumFilterId] = useState<string>('all');
+  const [vaultRarityFilter, setVaultRarityFilter] = useState<'all' | CardRarityTier>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [vaultPage, setVaultPage] = useState(1);
   const [isListening, setIsListening] = useState(false);
@@ -1023,7 +1029,7 @@ export default function App() {
     [offlineFavorites, showToast]
   );
 
-  const visibleCards = useMemo(() => {
+  const vaultBaseCards = useMemo(() => {
     if (!data || !currentUser) return [];
     const baseList =
       vaultScope === 'favorites'
@@ -1046,6 +1052,25 @@ export default function App() {
       return true;
     });
   }, [data, currentUser, canViewItem, vaultScope, offlineFavorites, albumFilterId, searchQuery]);
+
+  const vaultRarityCounts = useMemo(() => {
+    const counts: Record<'all' | CardRarityTier, number> = {
+      all: vaultBaseCards.length,
+      mitica: 0,
+      'ultra-rara': 0,
+      rara: 0,
+      comun: 0,
+    };
+    for (const c of vaultBaseCards) {
+      counts[getCardRarity(c).tier] += 1;
+    }
+    return counts;
+  }, [vaultBaseCards]);
+
+  const visibleCards = useMemo(() => {
+    if (vaultRarityFilter === 'all') return vaultBaseCards;
+    return vaultBaseCards.filter((c) => getCardRarity(c).tier === vaultRarityFilter);
+  }, [vaultBaseCards, vaultRarityFilter]);
 
   const VAULT_PAGE_SIZE = 8;
   const vaultTotalPages = Math.max(1, Math.ceil(visibleCards.length / VAULT_PAGE_SIZE));
@@ -1161,14 +1186,31 @@ export default function App() {
   };
 
   // API Handlers
+  const readErrorMessage = async (res: Response, fallback: string): Promise<string> => {
+    try {
+      const payload = (await res.json()) as { error?: string };
+      return typeof payload?.error === 'string' && payload.error.trim()
+        ? payload.error
+        : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
   const handleSaveCard = async (cardPayload: Partial<Photocard>) => {
-    const res = await fetch('/api/cards', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cardPayload),
-    });
+    let res: Response;
+    try {
+      res = await fetch('/api/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cardPayload),
+      });
+    } catch {
+      showToast('Sin conexión con el servidor para guardar la photocard.');
+      return;
+    }
     if (!res.ok) {
-      showToast('Error al guardar la photocard.');
+      showToast(await readErrorMessage(res, 'Error al guardar la photocard.'));
       return;
     }
     const saved = (await res.json()) as Photocard;
@@ -1203,12 +1245,16 @@ export default function App() {
   };
 
   const handleUpdateCardPatch = async (cardId: string, patch: Partial<Photocard>) => {
-    const res = await fetch(`/api/cards/${cardId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/cards/${cardId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo actualizar la photocard.'));
+        return;
+      }
       const updated = (await res.json()) as Photocard;
       setData((prev) =>
         prev
@@ -1218,6 +1264,8 @@ export default function App() {
       if (inspectedCard?.id === updated.id) {
         setInspectedCard(updated);
       }
+    } catch {
+      showToast('Sin conexión con el servidor para actualizar la photocard.');
     }
   };
 
@@ -1227,6 +1275,11 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(filterPayload),
     });
+    if (!res.ok) {
+      const msg = await readErrorMessage(res, 'No se pudo crear el filtro.');
+      showToast(msg);
+      throw new Error(msg);
+    }
     const created = (await res.json()) as ImageFilterConfig;
     setData((prev) =>
       prev && !prev.filters.some((f) => f.id === created.id)
@@ -1242,6 +1295,11 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(stickerPayload),
     });
+    if (!res.ok) {
+      const msg = await readErrorMessage(res, 'No se pudo crear el sticker.');
+      showToast(msg);
+      throw new Error(msg);
+    }
     const created = (await res.json()) as CustomSticker;
     setData((prev) =>
       prev && !prev.stickers.some((s) => s.id === created.id)
@@ -1272,6 +1330,11 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(texturePayload),
     });
+    if (!res.ok) {
+      const msg = await readErrorMessage(res, 'No se pudo guardar la textura.');
+      showToast(msg);
+      throw new Error(msg);
+    }
     const created = (await res.json()) as CustomTexture;
     setData((prev) =>
       prev && !(prev.textures || []).some((t) => t.id === created.id)
@@ -1301,6 +1364,11 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(framePayload),
     });
+    if (!res.ok) {
+      const msg = await readErrorMessage(res, 'No se pudo guardar el marco.');
+      showToast(msg);
+      throw new Error(msg);
+    }
     const created = (await res.json()) as CustomFramePreset;
     setData((prev) =>
       prev && !(prev.frames || []).some((f) => f.id === created.id)
@@ -1316,6 +1384,11 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(backdropPayload),
     });
+    if (!res.ok) {
+      const msg = await readErrorMessage(res, 'No se pudo guardar el fondo.');
+      showToast(msg);
+      throw new Error(msg);
+    }
     const created = (await res.json()) as CustomBackdrop;
     setData((prev) =>
       prev && !(prev.backdrops || []).some((b) => b.id === created.id)
@@ -1363,28 +1436,38 @@ export default function App() {
   };
 
   const handleCreateAlbum = async (albumPayload: Partial<Album>) => {
-    const res = await fetch('/api/albums', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(albumPayload),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/albums', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(albumPayload),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo crear el álbum.'));
+        return;
+      }
       const created = (await res.json()) as Album;
       setData((prev) =>
         prev && !prev.albums.some((a) => a.id === created.id)
           ? { ...prev, albums: [created, ...prev.albums] }
           : prev
       );
+    } catch {
+      showToast('Sin conexión con el servidor para crear el álbum.');
     }
   };
 
   const handleUpdateAlbumVisibility = async (albumId: string, visibility: VisibilityMode) => {
-    const res = await fetch(`/api/albums/${albumId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ visibility }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/albums/${albumId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visibility }),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo actualizar la visibilidad del álbum.'));
+        return;
+      }
       const updated = (await res.json()) as Album;
       setData((prev) =>
         prev
@@ -1392,22 +1475,30 @@ export default function App() {
           : prev
       );
       showToast('Visibilidad del álbum actualizada.');
+    } catch {
+      showToast('Sin conexión con el servidor para actualizar el álbum.');
     }
   };
 
   const handleCreateBanner = async (bannerPayload: Partial<ConcertBanner>) => {
-    const res = await fetch('/api/banners', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(bannerPayload),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/banners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bannerPayload),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo publicar el cartel.'));
+        return;
+      }
       const created = (await res.json()) as ConcertBanner;
       setData((prev) =>
         prev && !prev.banners.some((b) => b.id === created.id)
           ? { ...prev, banners: [created, ...prev.banners] }
           : prev
       );
+    } catch {
+      showToast('Sin conexión con el servidor para publicar el cartel.');
     }
   };
 
@@ -1419,72 +1510,90 @@ export default function App() {
     requestedCardId: string;
     message: string;
   }) => {
-    const res = await fetch('/api/trades', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      soundEngine.playVerifyChime();
-      showToast(
-        payload.type === 'gift'
-          ? 'Regalo enviado y verificado en tiempo real.'
-          : 'Propuesta de trueque enviada con código de verificación.'
-      );
-    } else {
-      const err = await res.json();
-      showToast(err.error || 'No se pudo enviar la solicitud.');
+    try {
+      const res = await fetch('/api/trades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        soundEngine.playVerifyChime();
+        showToast(
+          payload.type === 'gift'
+            ? 'Regalo enviado y verificado en tiempo real.'
+            : 'Propuesta de trueque enviada con código de verificación.'
+        );
+      } else {
+        showToast(await readErrorMessage(res, 'No se pudo enviar la solicitud.'));
+      }
+    } catch {
+      showToast('Sin conexión con el servidor para enviar la solicitud.');
     }
   };
 
   const handleRespondTrade = async (tradeId: string, action: 'accept' | 'decline') => {
     if (!currentUser) return;
-    const res = await fetch(`/api/trades/${tradeId}/respond`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, actorUserId: currentUser.id }),
-    });
-    if (res.ok) {
-      soundEngine.playVerifyChime();
-      showToast(
-        action === 'accept'
-          ? '¡Trueque completado! Las cartas se transfirieron automáticamente.'
-          : 'Propuesta rechazada.'
-      );
-    } else {
-      const err = await res.json();
-      showToast(err.error || 'No se pudo procesar el trueque.');
+    try {
+      const res = await fetch(`/api/trades/${tradeId}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, actorUserId: currentUser.id }),
+      });
+      if (res.ok) {
+        soundEngine.playVerifyChime();
+        showToast(
+          action === 'accept'
+            ? '¡Trueque completado! Las cartas se transfirieron automáticamente.'
+            : 'Propuesta rechazada.'
+        );
+      } else {
+        showToast(await readErrorMessage(res, 'No se pudo procesar el trueque.'));
+      }
+    } catch {
+      showToast('Sin conexión con el servidor para procesar el trueque.');
     }
   };
 
   const handleToggleFriend = async (friendId: string) => {
     if (!currentUser) return;
-    const res = await fetch('/api/friends/toggle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id, friendId }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/friends/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: currentUser.id, friendId }),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo actualizar la lista de amigos.'));
+        return;
+      }
       const { users } = (await res.json()) as { users: CollectorUser[] };
       setData((prev) => (prev ? { ...prev, users } : prev));
       showToast('Lista de amigos actualizada.');
+    } catch {
+      showToast('Sin conexión con el servidor para actualizar amigos.');
     }
   };
 
   const handleToggleFollow = async (targetUserId: string) => {
     if (!currentUser) return;
-    const res = await fetch('/api/follow/toggle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id, targetUserId }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/follow/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: currentUser.id, targetUserId }),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo actualizar el seguimiento.'));
+        return;
+      }
       const { users, following } = (await res.json()) as {
         users: CollectorUser[];
         following: boolean;
       };
       setData((prev) => (prev ? { ...prev, users } : prev));
       showToast(following ? 'Ahora sigues a este coleccionista.' : 'Dejaste de seguir este perfil.');
+    } catch {
+      showToast('Sin conexión con el servidor para seguir este perfil.');
     }
   };
 
@@ -1495,28 +1604,31 @@ export default function App() {
     cardId?: string;
   }) => {
     if (!currentUser) return;
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        senderId: currentUser.id,
-        ...payload,
-      }),
-    });
-    if (res.ok) {
-      const { message } = (await res.json()) as {
-        message: ChatMessage;
-        notifications: RealtimeNotification[];
-      };
-      setData((prev) => {
-        if (!prev) return prev;
-        const currentMsgs = prev.chatMessages || [];
-        if (currentMsgs.some((m) => m.id === message.id)) return prev;
-        return { ...prev, chatMessages: [...currentMsgs, message] };
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderId: currentUser.id,
+          ...payload,
+        }),
       });
-    } else {
-      const err = await res.json();
-      showToast(err.error || 'No se pudo enviar el mensaje.');
+      if (res.ok) {
+        const { message } = (await res.json()) as {
+          message: ChatMessage;
+          notifications: RealtimeNotification[];
+        };
+        setData((prev) => {
+          if (!prev) return prev;
+          const currentMsgs = prev.chatMessages || [];
+          if (currentMsgs.some((m) => m.id === message.id)) return prev;
+          return { ...prev, chatMessages: [...currentMsgs, message] };
+        });
+      } else {
+        showToast(await readErrorMessage(res, 'No se pudo enviar el mensaje.'));
+      }
+    } catch {
+      showToast('Sin conexión con el servidor para enviar el mensaje.');
     }
   };
 
@@ -1532,12 +1644,16 @@ export default function App() {
 
   const handleUpdateProfile = async (patch: Partial<CollectorUser>) => {
     if (!currentUser) return;
-    const res = await fetch(`/api/users/${currentUser.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/users/${currentUser.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        showToast(await readErrorMessage(res, 'No se pudo guardar el perfil.'));
+        return;
+      }
       const updated = (await res.json()) as CollectorUser;
       setData((prev) =>
         prev
@@ -1545,6 +1661,8 @@ export default function App() {
           : prev
       );
       showToast('Perfil guardado.');
+    } catch {
+      showToast('Sin conexión con el servidor para guardar el perfil.');
     }
   };
 
@@ -1552,11 +1670,6 @@ export default function App() {
     if (!currentUser) return;
     setPushPermission(getPushPermissionState());
     setShowNotifDrawer(true);
-    await fetch('/api/notifications/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id }),
-    });
     setData((prev) =>
       prev
         ? {
@@ -1567,6 +1680,15 @@ export default function App() {
           }
         : prev
     );
+    try {
+      await fetch('/api/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: currentUser.id }),
+      });
+    } catch {
+      // optimistic read state kept when offline
+    }
   };
 
   const handleDismissNotification = async (notificationId?: string) => {
@@ -1762,9 +1884,9 @@ export default function App() {
                   ? 'Modo Eclipse activo (Fondo #000000 · Alto contraste)'
                   : 'Activar modo Eclipse (Fondo #000000 y alto contraste)'
               }
-              className={`min-h-[38px] px-2.5 lg:px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
+              className={`min-h-[40px] px-2.5 lg:px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 eclipseMode
-                  ? 'bg-black border-amber-300/75 text-white shadow-[0_0_14px_rgba(255,255,255,0.14)]'
+                  ? 'bg-black border-amber-300/70 text-white'
                   : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
               }`}
             >
@@ -1774,7 +1896,7 @@ export default function App() {
                 <Moon className="w-4 h-4 text-sky-300" />
               )}
               <span className="hidden xl:inline">
-                {eclipseMode ? 'Eclipse ON' : 'Eclipse'}
+                {eclipseMode ? 'Eclipse activo' : 'Eclipse'}
               </span>
             </button>
 
@@ -1782,7 +1904,7 @@ export default function App() {
               type="button"
               onClick={handleMarkNotificationsRead}
               aria-label="Abrir alertas"
-              className="relative min-h-[38px] px-2.5 lg:px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="relative min-h-[40px] px-2.5 lg:px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
               <Bell className="w-4 h-4 text-amber-300" />
               <span className="hidden xl:inline">Alertas</span>
@@ -1796,7 +1918,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowScanner(true)}
-              className="min-h-[38px] px-3 lg:px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[40px] px-3 lg:px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
             >
               <QrCode className="w-4 h-4" />
               <span>Escanear QR</span>
@@ -2165,6 +2287,45 @@ export default function App() {
                 </div>
               </section>
 
+              {/* Rarity Filter Strip */}
+              <section
+                aria-label="Filtrar colección por rareza"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <span className="text-xs font-semibold text-slate-400 mr-1">
+                  Rareza:
+                </span>
+                {RARITY_OPTIONS.map((opt) => {
+                  const active = vaultRarityFilter === opt.id;
+                  const count = vaultRarityCounts[opt.id];
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setVaultRarityFilter(opt.id);
+                        setVaultPage(1);
+                      }}
+                      className={`min-h-[36px] px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                        active
+                          ? opt.activeClass
+                          : 'bg-[#131622] border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <span>{opt.shortLabel}</span>
+                      <span
+                        className={`font-mono-num text-[11px] ${
+                          active ? 'text-slate-900/80' : 'text-slate-400'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+
               {/* Cards Grid */}
               {visibleCards.length === 0 ? (
                 <div className="bg-[#131622] border border-white/10 rounded-3xl p-12 text-center space-y-3">
@@ -2180,6 +2341,7 @@ export default function App() {
                     onClick={() => {
                       setVaultScope('all');
                       setAlbumFilterId('all');
+                      setVaultRarityFilter('all');
                       setSearchQuery('');
                     }}
                     className="min-h-[42px] px-5 rounded-xl bg-sky-500 text-slate-950 text-xs font-bold"
@@ -2211,7 +2373,7 @@ export default function App() {
                           <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2">
                               <div className="text-xs text-slate-400 truncate">
-                                {owner?.displayName || 'Coleccionista'} · {card.visibility === 'public' ? 'Público' : card.visibility === 'friends' ? 'Solo Amigos' : 'Privado'}
+                                {owner?.displayName || 'Coleccionista'} · {getCardRarity(card).label}
                               </div>
                               <button
                                 type="button"

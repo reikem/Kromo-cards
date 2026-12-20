@@ -523,15 +523,15 @@ export const StickerCreatorView: React.FC<StickerCreatorViewProps> = ({
             return (
               <div
                 key={stk.id}
-                className={`relative p-3.5 rounded-2xl border flex flex-col items-center justify-center gap-2 text-center transition-all ${
+                className={`relative p-3.5 rounded-2xl border flex flex-col items-center justify-center gap-2 text-center transition-colors ${
                   isNew
-                    ? 'bg-emerald-500/15 border-emerald-400 ring-2 ring-emerald-400/50 shadow-[0_0_24px_rgba(16,185,129,0.25)]'
+                    ? 'bg-emerald-500/10 border-emerald-400/70'
                     : 'bg-[#0B0D14] border-white/10'
                 }`}
               >
                 {isNew && (
-                  <span className="absolute -top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-extrabold tracking-wide shadow">
-                    NUEVO
+                  <span className="text-[10px] font-semibold text-emerald-300">
+                    Nuevo
                   </span>
                 )}
                 {stk.isImage ? (

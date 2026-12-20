@@ -117,6 +117,35 @@ export interface PlacedSticker {
   layer?: 'over-text' | 'under-text';
 }
 
+export type LayerFadeDirection = 'none' | 'bottom' | 'top' | 'left' | 'right' | 'radial';
+
+export type LayerBlendMode =
+  | 'normal'
+  | 'screen'
+  | 'overlay'
+  | 'multiply'
+  | 'lighten'
+  | 'soft-light';
+
+export interface CardImageLayer {
+  id: string;
+  name: string;
+  url: string;
+  visible: boolean;
+  x: number; // percentage 0-100 center anchor
+  y: number; // percentage 0-100 center anchor
+  scale: number; // 0.25 - 2.5
+  rotation: number; // -180 to 180 degrees
+  opacity: number; // 0 - 100
+  blendMode: LayerBlendMode;
+  fadeDirection: LayerFadeDirection;
+  fadeStrength: number; // 0 - 100
+  brightness: number; // 40 - 180
+  contrast: number; // 40 - 180
+  saturate: number; // 0 - 220
+  blur: number; // 0 - 12 px
+}
+
 export interface ImageFilterConfig {
   id: string;
   name: string;
@@ -251,6 +280,7 @@ export interface Photocard {
   eventDate: string;
   editionLabel: string;
   photoUrl: string;
+  imageLayers?: CardImageLayer[];
   frameStyle: FrameStyle;
   frameShape?: FrameShape;
   customFrameId?: string;

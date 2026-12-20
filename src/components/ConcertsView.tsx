@@ -916,8 +916,8 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
               >
                 <div className="rounded-xl bg-[#0B0D14]/80 backdrop-blur-sm p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                   <div className="sm:col-span-8 space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-sky-300 uppercase">
-                      <span>KROMACARD PASS · {tEdition}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-sky-300">
+                      <span>Kromacard Pass · {tEdition}</span>
                       <span className="font-mono-num text-amber-300">{tCode}</span>
                     </div>
                     <div>
@@ -1573,8 +1573,8 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
                       >
                         <div className="rounded-lg bg-slate-950 text-white p-4 grid grid-cols-12 gap-3 items-center">
                           <div className="col-span-9 space-y-1.5">
-                            <div className="text-[10px] font-bold tracking-wider text-sky-300 uppercase">
-                              KROMACARD PASS · {printTicketModal.editionOrPrice}
+                            <div className="text-xs font-semibold text-sky-300">
+                              Kromacard Pass · {printTicketModal.editionOrPrice}
                             </div>
                             <div className="font-display text-xl font-extrabold">
                               {printTicketModal.tourName}

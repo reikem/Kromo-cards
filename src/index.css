@@ -13,10 +13,22 @@
     background-color: #0B0D14;
     color: #F1F5F9;
     overflow-x: hidden;
+    letter-spacing: 0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid rgba(56, 189, 248, 0.85);
+    outline-offset: 2px;
   }
 
   .font-mono-num {
@@ -507,6 +519,44 @@
   animation: fcFlameFlow 3.2s ease-in-out infinite;
 }
 
+/* === Partículas Doradas y Destellos Holográficos Reactivos al Tilt === */
+@keyframes tiltTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+}
+
+.tilt-sparkle-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 220ms ease-out;
+}
+
+.tilt-particle {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tiltTwinkle var(--tp-dur, 2.2s) ease-in-out infinite;
+  animation-delay: var(--tp-delay, 0s);
+}
+
+.tilt-holo-glint {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  animation: tiltTwinkle var(--tp-dur, 2.4s) ease-in-out infinite;
+  animation-delay: var(--tp-delay, 0s);
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -565,7 +615,9 @@
   .firework-burst::after,
   .effect-fc-lightning,
   .effect-fc-toty-crystals,
-  .effect-fc-flame-aura {
+  .effect-fc-flame-aura,
+  .tilt-particle,
+  .tilt-holo-glint {
     animation: none;
   }
 }
