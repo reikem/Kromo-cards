@@ -686,14 +686,14 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-[#0B0D14] border border-white/10 rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-[#090B0E] border border-white/[0.08] rounded-xl">
             <button
               type="button"
               onClick={() => setTicketMode('design')}
-              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+              className={`tactile-press min-h-[38px] px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                 ticketMode === 'design'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-white text-neutral-950'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               <Paintbrush className="w-3.5 h-3.5" />
@@ -702,10 +702,10 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
             <button
               type="button"
               onClick={() => setTicketMode('upload')}
-              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+              className={`tactile-press min-h-[38px] px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                 ticketMode === 'upload'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-white text-neutral-950'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -853,14 +853,14 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2.5 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleSaveCustomTicket}
-                className="min-h-[42px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-1.5"
+                className="tactile-press min-h-[40px] px-4 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold flex items-center gap-1.5"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>Guardar Ticket</span>
+                <span>Guardar ticket</span>
               </button>
               <button
                 type="button"
@@ -871,17 +871,17 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
                   }
                   setPrintTicketModal(buildCurrentTicketDraft());
                 }}
-                className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-amber-400 to-fuchsia-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"
+                className="tactile-press min-h-[40px] px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] text-white text-xs font-medium flex items-center gap-1.5"
               >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Imprimir Ticket</span>
+                <Printer className="w-3.5 h-3.5 text-slate-300" />
+                <span>Imprimir ticket</span>
               </button>
               <button
                 type="button"
                 onClick={() => void handleDownloadTicketPng(buildCurrentTicketDraft())}
-                className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5"
+                className="tactile-press min-h-[40px] px-4 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-sky-400" />
+                <Download className="w-3.5 h-3.5 text-slate-400" />
                 <span>Descargar PNG</span>
               </button>
             </div>
@@ -1197,7 +1197,7 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
             <button
               type="button"
               onClick={() => setShowCanvasEditor(true)}
-              className="min-h-[44px] px-4 rounded-xl bg-gradient-to-r from-sky-400 to-fuchsia-400 text-slate-950 text-xs font-bold flex items-center gap-2 hover:opacity-95"
+              className="tactile-press min-h-[42px] px-4 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold flex items-center gap-2"
             >
               <Paintbrush className="w-4 h-4" />
               <span>Crear Cartel en Lienzo</span>
@@ -1452,7 +1452,7 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onCreateCardFromBanner(buildBannerCardDraft(ban))}
-                          className="min-h-[36px] px-3 rounded-lg bg-gradient-to-r from-sky-400 to-fuchsia-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 hover:opacity-95"
+                          className="tactile-press min-h-[36px] px-3 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold flex items-center gap-1.5"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>Photocard 3D</span>
@@ -1529,7 +1529,7 @@ export const ConcertsView: React.FC<ConcertsViewProps> = ({
                     window.print();
                     onNotifyToast('Abriendo diálogo de impresión para tu ticket.');
                   }}
-                  className="min-h-[38px] px-4 rounded-xl bg-gradient-to-r from-amber-400 to-fuchsia-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"
+                  className="tactile-press min-h-[38px] px-4 rounded-xl bg-white hover:bg-neutral-200 text-neutral-950 text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Imprimir Ahora</span>

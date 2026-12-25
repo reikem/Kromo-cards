@@ -245,21 +245,21 @@ export const ImageLayersEditor: React.FC<ImageLayersEditorProps> = ({
   const displayOrder = [...layers].reverse();
 
   return (
-    <div className="p-4 sm:p-5 rounded-2xl bg-[#0B0D14] border border-white/10 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+    <div className="p-4 sm:p-5 rounded-xl bg-[#090B0E] border border-white/[0.08] space-y-4">
+      <div className="flex flex-col gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-sky-400 shrink-0" />
-            <h3 className="font-display text-sm font-bold text-white">
+            <Layers className="w-4 h-4 text-slate-300 shrink-0" />
+            <h3 className="font-display text-sm font-semibold text-white">
               Compositor multi-imagen y capas ({layers.length}/{MAX_IMAGE_LAYERS})
             </h3>
           </div>
-          <p className="text-xs text-slate-400">
-            Sube 4 o más imágenes (retrato PNG, cristales, emblemas, efectos) para combinarlas con desvanecimiento, opacidad y modos de fusión como una carta de colección.
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Sube 4 o más imágenes (retrato PNG, cristales, emblemas, efectos) para combinarlas con desvanecimiento, opacidad y modos de fusión.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -272,7 +272,7 @@ export const ImageLayersEditor: React.FC<ImageLayersEditorProps> = ({
             type="button"
             disabled={loadingFiles || remainingSlots <= 0}
             onClick={() => fileInputRef.current?.click()}
-            className="min-h-[40px] px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+            className="tactile-press min-h-[38px] px-3.5 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>{loadingFiles ? 'Cargando...' : 'Subir varias imágenes'}</span>
@@ -281,9 +281,9 @@ export const ImageLayersEditor: React.FC<ImageLayersEditorProps> = ({
           <button
             type="button"
             onClick={() => setShowUrlForm((v) => !v)}
-            className="min-h-[40px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            className="tactile-press min-h-[38px] px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-1.5"
           >
-            <Link2 className="w-3.5 h-3.5 text-sky-300" />
+            <Link2 className="w-3.5 h-3.5 text-slate-400" />
             <span>Desde URL</span>
           </button>
 
@@ -292,9 +292,9 @@ export const ImageLayersEditor: React.FC<ImageLayersEditorProps> = ({
             disabled={remainingSlots <= 0}
             onClick={handleAddBaseAsLayer}
             title="Añadir la foto principal como capa extra"
-            className="min-h-[40px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+            className="tactile-press min-h-[38px] px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-1.5 disabled:opacity-50"
           >
-            <ImagePlus className="w-3.5 h-3.5 text-emerald-300" />
+            <ImagePlus className="w-3.5 h-3.5 text-slate-400" />
             <span>Duplicar base</span>
           </button>
         </div>

@@ -6,16 +6,25 @@
     --font-display: 'Outfit', sans-serif;
     --font-body: 'Plus Jakarta Sans', sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   body {
     font-family: var(--font-body);
-    background-color: #0B0D14;
-    color: #F1F5F9;
+    background-color: #090B0E;
+    color: #F4F5F7;
     overflow-x: hidden;
-    letter-spacing: 0.005em;
+    letter-spacing: 0.004em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .tactile-press {
+    transition: transform 140ms var(--ease-out-quint), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+
+  .tactile-press:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   h1, h2, h3, .font-display {
@@ -720,7 +729,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0D14;
+  background: #090B0E;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -891,6 +900,7 @@ html.eclipse ::-webkit-scrollbar-thumb {
 }
 
 /* Fondos principales en negro puro #000000 */
+html.eclipse .bg-\[\#090B0E\],
 html.eclipse .bg-\[\#0B0D14\],
 html.eclipse .bg-\[\#07090F\],
 html.eclipse .bg-\[\#05070C\],
@@ -898,6 +908,7 @@ html.eclipse .bg-\[\#080A10\] {
   background-color: #000000 !important;
 }
 
+html.eclipse .bg-\[\#090B0E\]\/88,
 html.eclipse .bg-\[\#0B0D14\]\/85,
 html.eclipse .bg-\[\#0B0D14\]\/90,
 html.eclipse .bg-\[\#0B0D14\]\/92,
@@ -906,6 +917,7 @@ html.eclipse .bg-\[\#0B0D14\]\/95 {
 }
 
 /* Tarjetas, paneles y modales con contraste OLED profundo */
+html.eclipse .bg-\[\#101218\],
 html.eclipse .bg-\[\#131622\],
 html.eclipse .bg-\[\#0F121D\],
 html.eclipse .bg-\[\#161927\] {
@@ -922,7 +934,9 @@ html.eclipse .bg-white\/5 {
 }
 
 /* Bordes nítidos sobre negro puro */
-html.eclipse .border-white\/5 {
+html.eclipse .border-white\/5,
+html.eclipse .border-white\/\[0\.07\],
+html.eclipse .border-white\/\[0\.08\] {
   border-color: rgba(255, 255, 255, 0.16) !important;
 }
 

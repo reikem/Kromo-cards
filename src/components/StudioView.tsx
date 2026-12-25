@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeftRight,
   Camera,
@@ -204,13 +205,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     initialTab === 'back' ? 'back' : 'front'
   );
   const [saving, setSaving] = useState(false);
-  const [showTutorial, setShowTutorial] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('kromacard_studio_tour_v1_seen') !== '1';
-    } catch {
-      return true;
-    }
-  });
+  const [showTutorial, setShowTutorial] = useState(false);
   const [autoSpinDemo, setAutoSpinDemo] = useState(false);
 
   // Card Fields
@@ -739,35 +734,35 @@ export const StudioView: React.FC<StudioViewProps> = ({
           />
         </div>
 
-        <div className="relative z-10 mt-6 w-full flex flex-col gap-2.5">
+        <div className="relative z-10 mt-6 w-full flex flex-col gap-2">
           <button
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="w-full min-h-[48px] px-6 rounded-xl bg-gradient-to-r from-sky-400 to-fuchsia-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 transition-opacity disabled:opacity-60"
+            className="tactile-press w-full min-h-[46px] px-5 rounded-xl bg-slate-100 hover:bg-white text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Guardando...' : editingCard ? 'Actualizar Photocard' : 'Guardar en mi Colección'}</span>
+            <span>{saving ? 'Guardando...' : editingCard ? 'Actualizar photocard' : 'Guardar en mi colección'}</span>
           </button>
 
           {onOpenPrint && (
             <button
               type="button"
               onClick={() => onOpenPrint(previewCard)}
-              className="w-full min-h-[44px] px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+              className="tactile-press w-full min-h-[42px] px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.1] text-slate-100 font-medium text-xs flex items-center justify-center gap-2"
             >
-              <Printer className="w-4 h-4 text-amber-300" />
-              <span>Exportar para Imprimir (Pliego A4)</span>
+              <Printer className="w-4 h-4 text-slate-300" />
+              <span>Exportar para imprimir (Pliego A4)</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setShowShareModal(true)}
-            className="w-full min-h-[44px] px-5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+            className="tactile-press w-full min-h-[42px] px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-slate-200 font-medium text-xs flex items-center justify-center gap-2"
           >
-            <Share2 className="w-4 h-4 text-emerald-400" />
-            <span>Enviar por Correo, WhatsApp o Redes</span>
+            <Share2 className="w-4 h-4 text-slate-400" />
+            <span>Enviar por correo, WhatsApp o redes</span>
           </button>
 
           {showGoogleDriveUi && (
@@ -810,32 +805,44 @@ export const StudioView: React.FC<StudioViewProps> = ({
           onSetDemoSpin={(spinning) => setAutoSpinDemo(spinning)}
         />
 
-        {/* Tab Strip */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                if (tab.id === 'back') setPreviewSide('back');
-                else setPreviewSide('front');
-              }}
-              className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 border transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-sky-500 text-slate-950 border-sky-400'
-                  : 'bg-[#131622] text-slate-300 border-white/10 hover:bg-white/10'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          ))}
+        {/* Tab Strip with shared-element indicator */}
+        <div className="flex flex-nowrap items-center gap-1 p-1 rounded-xl bg-[#101218] border border-white/[0.08] overflow-x-auto">
+          {TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  if (tab.id === 'back') setPreviewSide('back');
+                  else setPreviewSide('front');
+                }}
+                className={`relative min-h-[38px] px-3 rounded-lg text-xs font-medium flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? 'text-slate-950 font-semibold'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="studio-active-tab"
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-0 bg-slate-100 rounded-lg"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* TAB 1: Photo & Filters */}
         {activeTab === 'photo' && (
-          <div className="bg-[#131622] border border-white/10 rounded-3xl p-6 space-y-6">
+          <div className="bg-[#101218] border border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-6">
             <ImageSourceSection
               title="Sube tu foto (dispositivo o Google Drive)"
               subtitle="JPG, PNG o WebP en alta calidad"
@@ -853,13 +860,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
               onNotifyToast={onNotifyToast}
             />
 
-            <div className="p-3.5 rounded-2xl bg-emerald-500/[0.08] border border-emerald-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
-                <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Camera className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-slate-300 shrink-0" />
                   <span>Capturar textura del anverso con tu cámara</span>
                 </div>
-                <p className="text-[11px] text-slate-300">
+                <p className="text-[11px] text-slate-400">
                   Toma una foto en vivo sin cargar archivos y úsala directamente sobre el frente de tu carta 3D.
                 </p>
               </div>
@@ -876,10 +883,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }, 120);
                 }}
-                className="min-h-[38px] px-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                className="tactile-press min-h-[38px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-slate-100 text-xs font-medium flex items-center justify-center gap-1.5 shrink-0 transition-colors"
               >
                 <Camera className="w-3.5 h-3.5" />
-                <span>Abrir Cámara para Anverso</span>
+                <span>Abrir cámara</span>
               </button>
             </div>
 
@@ -1808,7 +1815,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenStickerCreator(previewCard)}
-                className="min-h-[40px] px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:opacity-95"
+                className="tactile-press min-h-[40px] px-4 rounded-xl bg-white hover:bg-neutral-200 text-neutral-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Crear Sticker Nuevo</span>

@@ -368,7 +368,7 @@ export default function App() {
     }
     const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.content = eclipseMode ? '#000000' : '#0B0D14';
+      metaTheme.content = eclipseMode ? '#000000' : '#090B0E';
     }
   }, [eclipseMode]);
 
@@ -1778,27 +1778,27 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0D14] text-slate-100 pb-24 md:pb-12">
+    <div className="min-h-screen bg-[#090B0E] text-slate-100 pb-24 md:pb-12">
       {/* Top Bar Contract: 3 zones separated cleanly */}
-      <header className="sticky top-0 z-30 h-14 bg-[#0B0D14]/85 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-7xl mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-4 lg:gap-6">
+      <header className="sticky top-0 z-30 h-14 bg-[#090B0E]/88 backdrop-blur-md border-b border-white/[0.08]">
+        <div className="max-w-7xl mx-auto h-full px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
           {/* Zone 1: Brand emblem + wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('vault')}
-            className="flex items-center gap-2.5 font-display text-lg lg:text-xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 group"
+            className="tactile-press flex items-center gap-2 font-display text-base sm:text-lg font-bold tracking-[-0.02em] text-white whitespace-nowrap shrink-0 group"
           >
             <img
               src="/src/assets/images/kromacard_logo_1795355873398.jpg"
               alt="Kromacard"
               referrerPolicy="no-referrer"
-              className="w-8 h-8 lg:w-9 lg:h-9 rounded-xl object-cover border border-white/15 shadow-sm group-hover:border-sky-400/50 transition-colors"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover border border-white/15 group-hover:border-white/35 transition-colors"
             />
             <span>Kromacard</span>
           </button>
 
           {/* Zone 2: Single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-2.5 lg:gap-3.5 text-xs lg:text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-5 text-[13px] font-medium">
             {(
               [
                 { id: 'vault', label: 'Colección' },
@@ -1812,36 +1812,48 @@ export default function App() {
               ] as { id: AppTab; label: string }[]
             )
               .filter((item) => hasGoogleSession || !isGoogleGatedTab(item.id))
-              .map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (item.id === 'studio') {
-                      setEditingCard(null);
-                      setStudioInitialTab('photo');
-                      setReturnToStudioAfterSticker(false);
-                    } else if (item.id === 'sticker-studio') {
-                      setReturnToStudioAfterSticker(false);
-                    }
-                    setActiveTab(item.id);
-                  }}
-                  className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 flex items-center gap-1.5 ${
-                    activeTab === item.id
-                      ? 'text-white border-sky-400'
-                      : 'text-slate-400 border-transparent hover:text-slate-200'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {item.id === 'sticker-studio' && newStickerIds.length > 0 && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  )}
-                  {item.id === 'chat' &&
-                    myNotifications.some((n) => !n.read && n.kind === 'chat') && (
-                      <span className="w-2 h-2 rounded-full bg-fuchsia-400" />
+              .map((item) => {
+                const isActive = activeTab === item.id;
+                const unreadChat =
+                  item.id === 'chat'
+                    ? myNotifications.filter((n) => !n.read && n.kind === 'chat').length
+                    : 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      if (item.id === 'studio') {
+                        setEditingCard(null);
+                        setStudioInitialTab('photo');
+                        setReturnToStudioAfterSticker(false);
+                      } else if (item.id === 'sticker-studio') {
+                        setReturnToStudioAfterSticker(false);
+                      }
+                      setActiveTab(item.id);
+                    }}
+                    className={`relative py-2 whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
+                      isActive
+                        ? 'text-white'
+                        : 'text-slate-400 hover:text-slate-100'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {unreadChat > 0 && (
+                      <span className="font-mono-num text-[10px] font-semibold text-fuchsia-300">
+                        {unreadChat}
+                      </span>
                     )}
-                </button>
-              ))}
+                    {isActive && (
+                      <motion.span
+                        layoutId="header-nav-underline"
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="absolute left-0 right-0 -bottom-[11px] h-[2px] bg-white rounded-full"
+                      />
+                    )}
+                  </button>
+                );
+              })}
           </nav>
 
           {/* Zone 3: Google User + Eclipse + Top Alerts + Primary QR Scanner */}
@@ -1884,16 +1896,16 @@ export default function App() {
                   ? 'Modo Eclipse activo (Fondo #000000 · Alto contraste)'
                   : 'Activar modo Eclipse (Fondo #000000 y alto contraste)'
               }
-              className={`min-h-[40px] px-2.5 lg:px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`tactile-press min-h-[38px] px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 eclipseMode
                   ? 'bg-black border-amber-300/70 text-white'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                  : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.09] text-slate-200'
               }`}
             >
               {eclipseMode ? (
-                <Sun className="w-4 h-4 text-amber-300" />
+                <Sun className="w-3.5 h-3.5 text-amber-300" />
               ) : (
-                <Moon className="w-4 h-4 text-sky-300" />
+                <Moon className="w-3.5 h-3.5 text-slate-300" />
               )}
               <span className="hidden xl:inline">
                 {eclipseMode ? 'Eclipse activo' : 'Eclipse'}
@@ -1904,12 +1916,12 @@ export default function App() {
               type="button"
               onClick={handleMarkNotificationsRead}
               aria-label="Abrir alertas"
-              className="relative min-h-[40px] px-2.5 lg:px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="tactile-press relative min-h-[38px] px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <Bell className="w-4 h-4 text-amber-300" />
+              <Bell className="w-3.5 h-3.5 text-slate-300" />
               <span className="hidden xl:inline">Alertas</span>
               {unreadNotifCount > 0 && (
-                <span className="font-mono-num px-1.5 py-0.5 rounded-md bg-rose-500 text-white text-[10px] font-bold">
+                <span className="font-mono-num px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-semibold leading-none">
                   {unreadNotifCount}
                 </span>
               )}
@@ -1918,42 +1930,43 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowScanner(true)}
-              className="min-h-[40px] px-3 lg:px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              className="tactile-press min-h-[38px] px-2.5 sm:px-3.5 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <QrCode className="w-4 h-4" />
-              <span>Escanear QR</span>
+              <QrCode className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">QR</span>
+              <span className="hidden sm:inline">Escanear QR</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content Container */}
-      <main className="max-w-7xl mx-auto px-4 md:px-8 pt-6 md:pt-8">
+      <main className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-7 md:pt-10">
         <AnimatePresence mode="wait">
           {activeTab === 'vault' && (
             <motion.div
               key="vault"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               className="space-y-8"
             >
-              {/* Hero & Workspace Controls */}
-              <section className="rounded-3xl bg-[#131622] border border-white/10 p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div className="min-w-0 flex-1 max-w-2xl space-y-2.5">
-                  <div className="text-xs font-semibold text-sky-400">
-                    Colección de {currentUser.displayName} · {visibleCards.length} photocards visibles
+              {/* Unboxed Editorial Hero & Workspace Controls */}
+              <section className="pb-8 border-b border-white/[0.08] flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="min-w-0 flex-1 max-w-2xl space-y-3">
+                  <div className="text-xs font-medium text-slate-400">
+                    Colección de {currentUser.displayName} · <span className="font-mono-num">{visibleCards.length}</span> photocards visibles
                   </div>
-                  <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">
+                  <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold text-white tracking-[-0.03em] leading-[1.08] text-balance">
                     Tus photocards 3D, boletos y recuerdos listos para imprimir
                   </h1>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    Sube tus fotos, diseña marcos holográficos o dorados, añade stickers, autógrafos, audio y código QR en el reverso para compartir o intercambiar.
+                  <p className="text-sm sm:text-[15px] text-slate-400 leading-relaxed max-w-xl">
+                    Diseña marcos holográficos o dorados, compone capas con desvanecimiento, añade stickers, audio y código QR en el reverso.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0 lg:max-w-[420px] xl:max-w-[520px] lg:justify-end">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 lg:max-w-[440px] lg:justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -1962,10 +1975,10 @@ export default function App() {
                       setReturnToStudioAfterSticker(false);
                       setActiveTab('studio');
                     }}
-                    className="min-h-[44px] px-5 rounded-xl bg-gradient-to-r from-sky-400 to-fuchsia-400 text-slate-950 text-sm font-bold flex items-center gap-2 whitespace-nowrap hover:opacity-95"
+                    className="tactile-press min-h-[42px] px-5 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap"
                   >
                     <Plus className="w-4 h-4 shrink-0" />
-                    <span>Crear Photocard</span>
+                    <span>Crear photocard</span>
                   </button>
 
                   <button
@@ -1974,10 +1987,10 @@ export default function App() {
                       setReturnToStudioAfterSticker(false);
                       setActiveTab('sticker-studio');
                     }}
-                    className="min-h-[44px] px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center gap-2 whitespace-nowrap transition-colors"
+                    className="tactile-press min-h-[42px] px-3.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-2 whitespace-nowrap"
                   >
-                    <Sticker className="w-4 h-4 shrink-0 text-emerald-300" />
-                    <span>Crear Sticker</span>
+                    <Sticker className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    <span>Sticker</span>
                   </button>
 
                   <button
@@ -1986,10 +1999,10 @@ export default function App() {
                       setAutoOpenCanvasBanner(true);
                       setActiveTab('concerts');
                     }}
-                    className="min-h-[44px] px-4 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-bold flex items-center gap-2 whitespace-nowrap transition-colors"
+                    className="tactile-press min-h-[42px] px-3.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-2 whitespace-nowrap"
                   >
-                    <Paintbrush className="w-4 h-4 shrink-0 text-fuchsia-300" />
-                    <span>Crear Cartel / Evento</span>
+                    <Paintbrush className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    <span>Cartel</span>
                   </button>
 
                   <button
@@ -1998,22 +2011,22 @@ export default function App() {
                       setPrintSheetCard(undefined);
                       setShowPrintModal(true);
                     }}
-                    className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-2 whitespace-nowrap"
+                    className="tactile-press min-h-[42px] px-3.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-slate-200 text-xs font-medium flex items-center gap-2 whitespace-nowrap"
                   >
-                    <Printer className="w-4 h-4 shrink-0 text-amber-300" />
-                    <span>Exportar para Imprimir</span>
+                    <Printer className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    <span>Imprimir</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={toggleCrowdAmbience}
-                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    className={`tactile-press min-h-[42px] px-3.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap ${
                       crowdPlaying
-                        ? 'bg-sky-500/20 border-sky-400 text-sky-300'
-                        : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                        ? 'bg-sky-500/15 border-sky-400/50 text-sky-200'
+                        : 'bg-white/[0.04] border-white/[0.09] text-slate-300 hover:bg-white/[0.09]'
                     }`}
                   >
-                    {crowdPlaying ? <Volume2 className="w-4 h-4 shrink-0" /> : <VolumeX className="w-4 h-4 shrink-0" />}
+                    {crowdPlaying ? <Volume2 className="w-3.5 h-3.5 shrink-0" /> : <VolumeX className="w-3.5 h-3.5 shrink-0" />}
                     <span>Ambiente</span>
                   </button>
 
@@ -2021,14 +2034,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowVaultSettings((v) => !v)}
-                      className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      className={`tactile-press min-h-[42px] px-3.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap ${
                         showVaultSettings || autoDriveBackup
-                          ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
-                          : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                          ? 'bg-white/10 border-white/25 text-white'
+                          : 'bg-white/[0.04] border-white/[0.09] text-slate-200 hover:bg-white/[0.09]'
                       }`}
                     >
-                      <Settings className="w-4 h-4 shrink-0 text-emerald-300" />
-                      <span>Config. Bóveda</span>
+                      <Settings className="w-3.5 h-3.5 shrink-0 text-slate-300" />
+                      <span>Config. bóveda</span>
                     </button>
                   )}
 
@@ -2182,148 +2195,169 @@ export default function App() {
               )}
 
               {/* Filter & Search Toolbar */}
-              <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex flex-wrap items-center gap-1 p-1 bg-[#131622] border border-white/10 rounded-xl">
-                    {(
-                      [
-                        { id: 'all', label: 'Todas' },
-                        { id: 'mine', label: 'Mis Cartas' },
-                        { id: 'friends', label: 'De Amigos' },
-                        { id: 'favorites', label: `Favoritas (${offlineFavorites.length})` },
-                      ] as const
-                    ).map((scope) => (
-                      <button
-                        key={scope.id}
-                        type="button"
-                        onClick={() => {
-                          setVaultScope(scope.id);
-                          setVaultPage(1);
-                        }}
-                        className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                          vaultScope === scope.id
-                            ? 'bg-sky-500 text-slate-950'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        {scope.label}
-                      </button>
-                    ))}
-                  </div>
+              <section className="space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
+                    <div className="flex flex-nowrap items-center gap-1 p-1 bg-[#101218] border border-white/[0.08] rounded-xl overflow-x-auto max-w-full">
+                      {(
+                        [
+                          { id: 'all', label: 'Todas' },
+                          { id: 'mine', label: 'Mis cartas' },
+                          { id: 'friends', label: 'De amigos' },
+                          { id: 'favorites', label: `Favoritas (${offlineFavorites.length})` },
+                        ] as const
+                      ).map((scope) => {
+                        const active = vaultScope === scope.id;
+                        return (
+                          <button
+                            key={scope.id}
+                            type="button"
+                            onClick={() => {
+                              setVaultScope(scope.id);
+                              setVaultPage(1);
+                            }}
+                            className={`relative min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              active
+                                ? 'text-slate-950 font-semibold'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="vault-scope-pill"
+                                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                className="absolute inset-0 bg-slate-100 rounded-lg"
+                              />
+                            )}
+                            <span className="relative z-10">{scope.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                  <select
-                    value={albumFilterId}
-                    onChange={(e) => {
-                      setAlbumFilterId(e.target.value);
-                      setVaultPage(1);
-                    }}
-                    aria-label="Filtrar por álbum"
-                    className="min-h-[44px] px-3.5 rounded-xl bg-[#131622] border border-white/10 text-xs font-semibold text-slate-200"
-                  >
-                    <option value="all">Todos los álbumes</option>
-                    {visibleAlbums.map((alb) => (
-                      <option key={alb.id} value={alb.id}>
-                        {alb.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="relative w-full md:w-80 flex items-center">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder={
-                      isListening
-                        ? 'Escuchando tu búsqueda...'
-                        : 'Buscar por ídolo, lugar o código...'
-                    }
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setVaultPage(1);
-                    }}
-                    aria-label="Buscar en colección"
-                    className={`w-full min-h-[44px] pl-10 pr-24 rounded-xl bg-[#131622] border text-sm text-white placeholder:text-slate-500 transition-colors ${
-                      isListening
-                        ? 'border-sky-400 ring-1 ring-sky-400/50'
-                        : 'border-white/10'
-                    }`}
-                  />
-                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        aria-label="Limpiar búsqueda"
-                        title="Limpiar búsqueda"
-                        className="min-h-[36px] min-w-[36px] rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={toggleVoiceSearch}
-                      aria-label={isListening ? 'Detener búsqueda por voz' : 'Buscar por voz'}
-                      aria-pressed={isListening}
-                      title={isListening ? 'Detener micrófono' : 'Buscar por voz'}
-                      className={`min-h-[36px] min-w-[36px] px-2 rounded-lg flex items-center justify-center gap-1 text-xs font-semibold transition-colors ${
-                        isListening
-                          ? 'bg-rose-500 text-white'
-                          : 'text-sky-400 hover:bg-sky-500/15'
-                      }`}
-                    >
-                      {isListening ? (
-                        <>
-                          <MicOff className="w-4 h-4" />
-                          <span className="sr-only sm:not-sr-only">Parar</span>
-                        </>
-                      ) : (
-                        <Mic className="w-4 h-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              {/* Rarity Filter Strip */}
-              <section
-                aria-label="Filtrar colección por rareza"
-                className="flex flex-wrap items-center gap-2"
-              >
-                <span className="text-xs font-semibold text-slate-400 mr-1">
-                  Rareza:
-                </span>
-                {RARITY_OPTIONS.map((opt) => {
-                  const active = vaultRarityFilter === opt.id;
-                  const count = vaultRarityCounts[opt.id];
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setVaultRarityFilter(opt.id);
+                    <select
+                      value={albumFilterId}
+                      onChange={(e) => {
+                        setAlbumFilterId(e.target.value);
                         setVaultPage(1);
                       }}
-                      className={`min-h-[36px] px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                        active
-                          ? opt.activeClass
-                          : 'bg-[#131622] border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
-                      }`}
+                      aria-label="Filtrar por álbum"
+                      className="min-h-[42px] px-3 rounded-xl bg-[#101218] border border-white/[0.08] text-xs font-medium text-slate-200"
                     >
-                      <span>{opt.shortLabel}</span>
-                      <span
-                        className={`font-mono-num text-[11px] ${
-                          active ? 'text-slate-900/80' : 'text-slate-400'
+                      <option value="all">Todos los álbumes</option>
+                      {visibleAlbums.map((alb) => (
+                        <option key={alb.id} value={alb.id}>
+                          {alb.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="relative w-full md:w-80 flex items-center">
+                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder={
+                        isListening
+                          ? 'Escuchando tu búsqueda...'
+                          : 'Buscar título, lugar o código'
+                      }
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setVaultPage(1);
+                      }}
+                      aria-label="Buscar en colección"
+                      className={`w-full min-h-[42px] pl-9 ${searchQuery ? 'pr-20' : 'pr-11'} rounded-xl bg-[#101218] border text-[13px] text-white placeholder:text-slate-500 transition-colors ${
+                        isListening
+                          ? 'border-sky-400 ring-1 ring-sky-400/40'
+                          : 'border-white/[0.08] focus:border-white/25'
+                      }`}
+                    />
+                    <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Limpiar búsqueda"
+                          title="Limpiar búsqueda"
+                          className="min-h-[32px] min-w-[32px] rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={toggleVoiceSearch}
+                        aria-label={isListening ? 'Detener búsqueda por voz' : 'Buscar por voz'}
+                        aria-pressed={isListening}
+                        title={isListening ? 'Detener micrófono' : 'Buscar por voz'}
+                        className={`min-h-[32px] min-w-[32px] px-2 rounded-lg flex items-center justify-center gap-1 text-xs font-medium transition-colors ${
+                          isListening
+                            ? 'bg-rose-500 text-white'
+                            : 'text-slate-400 hover:text-white hover:bg-white/10'
                         }`}
                       >
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
+                        {isListening ? (
+                          <>
+                            <MicOff className="w-3.5 h-3.5" />
+                            <span className="sr-only sm:not-sr-only">Parar</span>
+                          </>
+                        ) : (
+                          <Mic className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Minimal Rarity Filter Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Filtrar colección por rareza"
+                  className="flex flex-nowrap items-center gap-1 border-b border-white/[0.07] overflow-x-auto pb-px"
+                >
+                  <span className="text-xs font-medium text-slate-500 mr-2 whitespace-nowrap shrink-0 pb-2">
+                    Rareza
+                  </span>
+                  {RARITY_OPTIONS.map((opt) => {
+                    const active = vaultRarityFilter === opt.id;
+                    const count = vaultRarityCounts[opt.id];
+                    return (
+                      <button
+                        key={opt.id}
+                        role="tab"
+                        aria-selected={active}
+                        type="button"
+                        onClick={() => {
+                          setVaultRarityFilter(opt.id);
+                          setVaultPage(1);
+                        }}
+                        className={`relative px-3 pb-2.5 pt-1 text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                          active
+                            ? 'text-white'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <span>{opt.shortLabel}</span>
+                        <span
+                          className={`font-mono-num text-[11px] ${
+                            active ? 'text-slate-300' : 'text-slate-500'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                        {active && (
+                          <motion.span
+                            layoutId="vault-rarity-underline"
+                            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                            className="absolute left-2 right-2 bottom-0 h-[1.5px] bg-white rounded-full"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </section>
 
               {/* Cards Grid */}
@@ -2351,7 +2385,7 @@ export default function App() {
                 </div>
               ) : (
                 <div className="space-y-6">
-                  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 perspective-1200">
+                  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 perspective-1200">
                     {pagedVaultCards.map((card, idx) => {
                       const owner = data.users.find((u) => u.id === card.ownerId);
                       const isMine = card.ownerId === currentUser.id;
@@ -2359,16 +2393,16 @@ export default function App() {
                       return (
                         <motion.article
                           key={card.id}
-                          initial={{ opacity: 0, y: 18, scale: 0.97 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          whileHover={{ y: -6, scale: 1.02 }}
+                          initial={{ opacity: 0, y: 14 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          whileHover={{ y: -4 }}
+                          whileTap={{ scale: 0.99 }}
                           transition={{
-                            type: 'spring',
-                            stiffness: 300,
-                            damping: 24,
-                            delay: Math.min(idx * 0.04, 0.28),
+                            duration: 0.34,
+                            ease: [0.22, 1, 0.36, 1],
+                            delay: Math.min(idx * 0.04, 0.2),
                           }}
-                          className="bg-[#131622] border border-white/10 rounded-3xl p-4 flex flex-col justify-between gap-4 hover:border-sky-400/35 hover:shadow-[0_24px_48px_rgba(2,6,23,0.72)] transition-[border-color,box-shadow] duration-300"
+                          className="bg-[#101218] border border-white/[0.07] rounded-2xl p-3.5 flex flex-col justify-between gap-3.5 hover:border-white/[0.16] hover:shadow-[0_20px_44px_rgba(0,0,0,0.58)] transition-[border-color,box-shadow] duration-200"
                         >
                           <Card3D
                             card={card}
@@ -2377,7 +2411,7 @@ export default function App() {
                             onQrClick={() => setInspectedCard(card)}
                           />
 
-                          <div className="space-y-3">
+                          <div className="space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
                               <div className="text-xs text-slate-400 truncate">
                                 {owner?.displayName || 'Coleccionista'} · {getCardRarity(card).label}
@@ -2392,14 +2426,14 @@ export default function App() {
                                 }
                                 aria-pressed={isFav}
                                 title={isFav ? 'Guardada sin conexión (IndexedDB)' : 'Guardar para ver sin conexión'}
-                                className={`min-h-[36px] min-w-[36px] px-2 rounded-lg flex items-center justify-center gap-1 text-[11px] font-semibold shrink-0 transition-colors ${
+                                className={`tactile-press min-h-[32px] min-w-[32px] px-2 rounded-lg flex items-center justify-center gap-1 text-[11px] font-medium shrink-0 ${
                                   isFav
-                                    ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
-                                    : 'bg-white/5 text-slate-400 hover:text-amber-300 hover:bg-white/10'
+                                    ? 'bg-amber-400/15 text-amber-200 border border-amber-400/35'
+                                    : 'bg-white/[0.04] text-slate-400 hover:text-white hover:bg-white/[0.09]'
                                 }`}
                               >
-                                <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}`} />
-                                <span>{isFav ? 'Offline' : 'Fav'}</span>
+                                <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-amber-300 text-amber-300' : ''}`} />
+                                <span>{isFav ? 'Guardada' : 'Fav'}</span>
                               </button>
                             </div>
 
@@ -2407,9 +2441,9 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => setInspectedCard(card)}
-                                className="min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                                className="tactile-press min-h-[38px] rounded-lg bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-white flex items-center justify-center gap-1.5"
                               >
-                                <Compass className="w-3.5 h-3.5 text-sky-400" />
+                                <Compass className="w-3.5 h-3.5 text-slate-300" />
                                 <span>Girar 3D</span>
                               </button>
 
@@ -2420,9 +2454,9 @@ export default function App() {
                                     setEditingCard(card);
                                     setActiveTab('studio');
                                   }}
-                                  className="min-h-[40px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5"
+                                  className="tactile-press min-h-[38px] rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5"
                                 >
-                                  <Palette className="w-3.5 h-3.5 text-fuchsia-400" />
+                                  <Palette className="w-3.5 h-3.5 text-slate-400" />
                                   <span>Editar</span>
                                 </button>
                               ) : hasGoogleSession ? (
@@ -2432,7 +2466,7 @@ export default function App() {
                                     setTradeTargetCard(card);
                                     setActiveTab('bazaar');
                                   }}
-                                  className="min-h-[40px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5"
+                                  className="tactile-press min-h-[38px] rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold flex items-center justify-center gap-1.5"
                                 >
                                   <Repeat className="w-3.5 h-3.5" />
                                   <span>Trueque</span>
@@ -2444,9 +2478,9 @@ export default function App() {
                                     setPrintSheetCard(card);
                                     setShowPrintModal(true);
                                   }}
-                                  className="min-h-[40px] rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-200 flex items-center justify-center gap-1.5"
+                                  className="tactile-press min-h-[38px] rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5"
                                 >
-                                  <Printer className="w-3.5 h-3.5 text-amber-300" />
+                                  <Printer className="w-3.5 h-3.5 text-slate-400" />
                                   <span>Imprimir</span>
                                 </button>
                               )}

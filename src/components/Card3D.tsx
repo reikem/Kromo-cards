@@ -96,9 +96,9 @@ export const Card3D: React.FC<Card3DProps> = ({
   const rawRy = useMotionValue(rotateY);
   const rawSpin = useMotionValue(0);
   const rawLift = useMotionValue(0);
-  const springRx = useSpring(rawRx, { stiffness: 250, damping: 24, mass: 0.65 });
-  const springRy = useSpring(rawRy, { stiffness: 250, damping: 24, mass: 0.65 });
-  const springLift = useSpring(rawLift, { stiffness: 320, damping: 26 });
+  const springRx = useSpring(rawRx, { stiffness: 300, damping: 28, mass: 0.55 });
+  const springRy = useSpring(rawRy, { stiffness: 300, damping: 28, mass: 0.55 });
+  const springLift = useSpring(rawLift, { stiffness: 360, damping: 30 });
   const combinedRotateY = useTransform([springRy, rawSpin], ([ry, sp]) => (ry as number) + (sp as number));
 
   const isCardFrozen = useIdleFreeze(!disableIdleFrost && !autoSpin && !draggingStickerId);
